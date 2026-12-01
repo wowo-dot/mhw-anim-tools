@@ -162,6 +162,42 @@ re-encoded the slide as real motion, which the game would play. Only root
 tracks that have keys now get a tail; static roots stay static, and the header
 value is preserved.
 
+## Mirrored entries
+
+`flags2 & 0x10` marks a mirrored entry. Binding turns it into a state flag
+(`|= 0x100`). The data is bound exactly as for any other entry; mirroring
+happens when the pose is evaluated:
+
+- **Bones** (layer evaluator `sub_142249050`, with matching routines for the
+  other binding paths): for each joint whose mirror partner (joint byte
+  `+165`) is not 255, the game samples the **partner's** bound tracks. If the
+  partner has no translation track, it uses the partner's rest position. The
+  pose goes through `sub_14257DAC0`, which uses the rest matrices of the
+  joint, its parent, the partner and the partner's parent to reflect it
+  across the model's YZ plane. The result is written to this joint. Joints
+  without a partner keep their own tracks.
+- **Root** (`sub_14224B2C0` and the binding routines): `sub_14257E6B0`
+  reflects root translation `(x, y, z) → (−x, y, z)` and root rotation
+  `(x, y, z, w) → (x, −y, −z, w)`, every frame and for the per-loop delta.
+
+The partner index comes from the MOD3 skeleton: each bone's `boneSymmetry`
+byte (255 means none). MHW Model Editor imports it onto every Blender bone as
+`Mod3_Bone_Symmetry` (the partner's name), so a Model Editor armature already
+carries everything the game uses.
+
+Mirroring is almost entirely a monster feature: 11,867 mirrored actions in
+monster files, and fewer than 140 elsewhere. 11,149 of them (94%) share their
+track table with an earlier non-mirrored entry. They are another clip's data
+played as its left/right twin. Only 711 have their own data.
+
+**Current add-on behaviour:** the flag is preserved, so the game mirrors
+whatever we write. Import does not apply the mirror yet, so Blender shows a
+mirrored entry's data unmirrored (the "other side"). Editing such an entry
+edits the data the game will mirror. A mirrored preview and mirrored
+authoring are possible features: the mirror math is a self-contained
+function that could be reimplemented or emulated, and the partner names are
+already on the armature.
+
 ## Alignment
 
 Shipped files keep action headers and TIML payloads 16-byte aligned, and every

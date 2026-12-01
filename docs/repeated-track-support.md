@@ -123,7 +123,10 @@ The implemented plan matches **2,583 saved native binding-loop results**: all
 **773 duplicate actions plus 88 ordinary controls**, across 114 banks. It
 identifies winners even when downstream context is unsupported. **149 mirrored
 monster entries** are blocked pending mirroring/joint-remapping support. This
-is a pose-context limit, not a different duplicate-selection rule.
+is a pose-context limit, not a different duplicate-selection rule. The game's
+mirroring mechanism is now documented in
+[LMT loader rules](lmt-loader-rules.md#mirrored-entries); the evaluated helper
+does not implement it yet.
 
 Native instruction sampling comparisons cover ten supplied entries, forward/
 backward seek and subframes. Synthetic golden samples cover all ten animated
