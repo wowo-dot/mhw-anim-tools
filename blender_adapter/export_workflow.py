@@ -592,8 +592,10 @@ def _session_entry_header_defaults(entry) -> dict[str, object]:
 
 
 def _action_has_fcurves(action) -> bool:
+    from .fcurves import action_fcurves
+
     try:
-        return bool(getattr(action, "fcurves", ()))
+        return bool(action_fcurves(action))
     except TypeError:
         return False
 

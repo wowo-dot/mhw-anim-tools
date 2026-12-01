@@ -22,7 +22,7 @@ except ImportError:
     from integration.mhw_bones import bone_index_from_name, bonefunction_index_from_name, is_mhbone_name, is_bonefunction_name
 from .actions import import_lmt_action_to_armature
 from .armature import ensure_mhw_root_motion_bone
-from .fcurves import assign_action, create_action_fcurves, build_channel_value_lists, ensure_armature_animation_data
+from .fcurves import action_fcurves, assign_action, create_action_fcurves, build_channel_value_lists, ensure_armature_animation_data, new_action_fcurve
 from .source_identity import source_file_identity_from_bytes
 from .space import TrackSpaceTarget, adapt_track_frames_for_target_space, uses_mhw_model_editor_space_adapter
 
@@ -165,7 +165,7 @@ def create_evaluated_helper(source_bank, entry_id, template, *, base_policy,
             selected_paths[path] = (binding, TrackSpaceTarget('bone', bone), usage)
         action = bpy.data.actions.new(f"{helper.name} Evaluated")
         action[RULE_KEY] = RULE_VERSION
-        base_curves = {(fc.data_path, fc.array_index): fc for fc in base_action.fcurves} if base_action else {}
+        base_curves = {(fc.data_path, fc.array_index): fc for fc in action_fcurves(base_action)} if base_action else {}
         for bone in helper.pose.bones:
             for transform, default in _TRANSFORMS:
                 path = _path(bone.name, transform)
@@ -184,7 +184,7 @@ def create_evaluated_helper(source_bank, entry_id, template, *, base_policy,
                             raise ValueError(f"Explicit base is missing {path}[{index}]")
                         if source_curve.modifiers or any(p.interpolation not in ('LINEAR', 'CONSTANT') for p in source_curve.keyframe_points):
                             raise ValueError("Base curves must be LINEAR/CONSTANT without modifiers; bake the base first")
-                        curve = action.fcurves.new(path, index=index, action_group=bone.name)
+                        curve = new_action_fcurve(action, path, index=index, group_name=bone.name)
                         curve.extrapolation = source_curve.extrapolation
                         for point in source_curve.keyframe_points:
                             copied = curve.keyframe_points.insert(*point.co, options={'FAST'})

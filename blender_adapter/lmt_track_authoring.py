@@ -10,8 +10,10 @@ try:
     from ..core.formats.lmt.semantics import get_usage_semantics
     from .armature import resolve_track_binding_target
     from .export_sampling import sample_action_for_lmt_export
+    from .fcurves import action_fcurves
     from .fcurves import create_action_fcurves
     from .fcurves import create_transform_fcurves
+    from .fcurves import remove_action_fcurve
     from .lmt_track_metadata import ensure_raw_duplicate_property
     from .lmt_track_metadata import LMT_RAW_DUPLICATE_IMPORT_MODE
     from .lmt_track_metadata import LMT_RAW_DUPLICATE_OWNER_BONE
@@ -28,8 +30,10 @@ except ImportError:  # pragma: no cover - test runner imports from addon root
     from core.formats.lmt.semantics import get_usage_semantics
     from blender_adapter.armature import resolve_track_binding_target
     from blender_adapter.export_sampling import sample_action_for_lmt_export
+    from blender_adapter.fcurves import action_fcurves
     from blender_adapter.fcurves import create_action_fcurves
     from blender_adapter.fcurves import create_transform_fcurves
+    from blender_adapter.fcurves import remove_action_fcurve
     from blender_adapter.lmt_track_metadata import ensure_raw_duplicate_property
     from blender_adapter.lmt_track_metadata import LMT_RAW_DUPLICATE_IMPORT_MODE
     from blender_adapter.lmt_track_metadata import LMT_RAW_DUPLICATE_OWNER_BONE
@@ -507,12 +511,12 @@ def remove_authored_track_from_action(action, armature_object, *, track_spec: di
     data_path = str(track_spec.get("data_path", "") or "")
     channel_count = max(1, int(track_spec.get("channel_count", 1) or 1))
     removed_fcurves = 0
-    for fcurve in list(getattr(action, "fcurves", ())):
+    for fcurve in action_fcurves(action):
         if str(getattr(fcurve, "data_path", "") or "") != data_path:
             continue
         array_index = int(getattr(fcurve, "array_index", 0))
         if 0 <= array_index < channel_count:
-            action.fcurves.remove(fcurve)
+            remove_action_fcurve(action, fcurve)
             removed_fcurves += 1
 
     bindings = load_lmt_import_track_bindings(action)

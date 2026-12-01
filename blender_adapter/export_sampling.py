@@ -140,7 +140,9 @@ def _parse_fcurve_path(data_path: str):
 def _collect_supported_groups(action, raw_duplicate_bindings_by_data_path):
     groups: dict[tuple[str, str, str], dict[str, object]] = {}
     unsupported_paths: list[str] = []
-    for fcurve in getattr(action, "fcurves", ()):
+    from .fcurves import action_fcurves
+
+    for fcurve in action_fcurves(action):
         data_path = str(getattr(fcurve, "data_path", "") or "")
         parsed = _parse_fcurve_path(data_path)
         if parsed is not None:

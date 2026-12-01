@@ -261,7 +261,9 @@ def _duplicate_binding_labels(bindings: tuple[TimlControllerBinding, ...], *, ke
 def _collect_property_groups(action):
     groups: dict[str, dict[int, object]] = {}
     unsupported_paths: list[str] = []
-    for fcurve in getattr(action, "fcurves", ()):
+    from .fcurves import action_fcurves
+
+    for fcurve in action_fcurves(action):
         property_name = _parse_property_path(getattr(fcurve, "data_path", ""))
         if property_name is None:
             unsupported_paths.append(getattr(fcurve, "data_path", ""))

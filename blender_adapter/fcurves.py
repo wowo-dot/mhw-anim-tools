@@ -11,9 +11,71 @@ TIML_INTERPOLATION_TO_BLENDER = {
 }
 
 
+def action_channelbag(action, *, ensure: bool = False):
+    """Return the channelbag holding the F-Curves of an action's first slot.
+
+    Blender 4.4 made actions slotted and layered, and Blender 5.0 removed the
+    ``Action.fcurves`` / ``Action.groups`` shortcuts, so every F-Curve read,
+    create and remove in the add-on goes through here. Actions the add-on makes
+    have a single slot for the object they animate. With ``ensure`` a missing
+    slot, layer, strip and channelbag are created.
+
+    Objects without ``layers`` but with ``fcurves`` (older Blender, or test
+    doubles) are returned as-is, since they expose the same collections.
+    """
+    if action is None:
+        return None
+    if getattr(action, "layers", None) is None:
+        return action if hasattr(action, "fcurves") else None
+    slots = action.slots
+    if len(slots):
+        slot = slots[0]
+    elif ensure:
+        slot = slots.new(id_type="OBJECT", name=action.name)
+    else:
+        return None
+    for layer in action.layers:
+        for strip in layer.strips:
+            channelbag = strip.channelbag(slot)
+            if channelbag is not None:
+                return channelbag
+    if not ensure:
+        return None
+    layer = action.layers[0] if len(action.layers) else action.layers.new("Layer")
+    strip = layer.strips[0] if len(layer.strips) else layer.strips.new(type="KEYFRAME")
+    return strip.channelbag(slot, ensure=True)
+
+
+def action_fcurves(action) -> list:
+    """The F-Curves of an action's first slot; empty when it has none."""
+    channelbag = action_channelbag(action)
+    return list(channelbag.fcurves) if channelbag is not None else []
+
+
+def new_action_fcurve(action, data_path: str, *, index: int = 0, group_name: str = ""):
+    """Create an F-Curve in the action's slot channelbag, optionally grouped."""
+    channelbag = action_channelbag(action, ensure=True)
+    if channelbag is action:
+        # Legacy flat action (or a test double) still takes action_group.
+        return action.fcurves.new(data_path=data_path, index=int(index), action_group=str(group_name or ""))
+    fcurve = channelbag.fcurves.new(data_path, index=int(index))
+    if group_name:
+        group = channelbag.groups.get(group_name)
+        if group is None:
+            group = channelbag.groups.new(group_name)
+        fcurve.group = group
+    return fcurve
+
+
+def remove_action_fcurve(action, fcurve) -> None:
+    channelbag = action_channelbag(action)
+    if channelbag is not None:
+        channelbag.fcurves.remove(fcurve)
+
+
 def clear_action_fcurves(action):
-    for fcurve in list(action.fcurves):
-        action.fcurves.remove(fcurve)
+    for fcurve in action_fcurves(action):
+        remove_action_fcurve(action, fcurve)
 
 
 def ensure_action(action_name: str, *, reuse_existing: bool = True):
@@ -150,7 +212,7 @@ def _populate_fcurve_keyframes(fcurve, keyframes, interpolations=None):
 
 
 def create_scalar_action_fcurve(action, *, data_path: str, action_group: str, keyframes, interpolations=None):
-    fcurve = action.fcurves.new(data_path=data_path, action_group=action_group)
+    fcurve = new_action_fcurve(action, data_path, group_name=action_group)
     _populate_fcurve_keyframes(fcurve, keyframes, interpolations=interpolations)
     return fcurve
 
@@ -165,7 +227,7 @@ def create_action_fcurves(
 ):
     created = []
     for array_index, keyframes in enumerate(channel_values):
-        fcurve = action.fcurves.new(data_path=data_path, index=array_index, action_group=action_group)
+        fcurve = new_action_fcurve(action, data_path, index=array_index, group_name=action_group)
         interpolations = None if channel_interpolations is None else channel_interpolations[array_index]
         _populate_fcurve_keyframes(fcurve, keyframes, interpolations=interpolations)
         created.append(fcurve)
