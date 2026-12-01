@@ -531,14 +531,17 @@ def _serialize_action_bytes(
     return bytes(data)
 
 
-_GAME_LOAD_RULE_CODES = frozenset({"lmt.loader_flags", "lmt.key_terminator"})
+_GAME_LOAD_RULE_CODES = frozenset({"lmt.header_tag", "lmt.loader_flags", "lmt.key_terminator"})
 
 
-def game_load_rule_errors(lmt) -> list[str]:
-    """Messages for layout errors that make the game mis-load or crash on a file."""
-    from .validation import validate_lmt
+def game_load_rule_errors(lmt, data: bytes | None = None) -> list[str]:
+    """Messages for errors that make the game refuse, mis-load or crash on a file."""
+    from .validation import embedded_timl_type_problems, validate_lmt
 
-    return [d.message for d in validate_lmt(lmt).diagnostics if d.code in _GAME_LOAD_RULE_CODES]
+    problems = [d.message for d in validate_lmt(lmt).diagnostics if d.code in _GAME_LOAD_RULE_CODES]
+    if data is not None:
+        problems.extend(message for _code, message in embedded_timl_type_problems(lmt, data))
+    return problems
 
 
 def _source_is_unchanged(source_bytes: bytes, action_records_by_id: dict[int, _SerializedAction], entry_count: int) -> bool:
@@ -553,7 +556,7 @@ def _source_is_unchanged(source_bytes: bytes, action_records_by_id: dict[int, _S
         return False
     if int(parsed.header.entry_count) != int(entry_count):
         return False
-    if game_load_rule_errors(parsed):
+    if game_load_rule_errors(parsed, source_bytes):
         return False
     parsed_by_id = {int(action.id): action for action in parsed.actions}
     if set(parsed_by_id) != set(action_records_by_id):
@@ -863,7 +866,8 @@ def write_multi_merged_lmt_bytes(
         if payload_index + 1 < len(timl_payload_order):
             _pad_to(data, 16)
 
-    problems = game_load_rule_errors(read_lmt_bytes(bytes(data), source_name="merged export readback"))
+    written = bytes(data)
+    problems = game_load_rule_errors(read_lmt_bytes(written, source_name="merged export readback"), written)
     if problems:
         raise ValidationError(
             f"Refusing to write an LMT the game cannot load ({len(problems)} problem(s)). {problems[0]} "

@@ -42,6 +42,9 @@ LERP_BASIS_STRUCT = struct.Struct("<4f4f")
 
 EXPECTED_SIGNATURE = b"LMT\x00"
 DEFAULT_VERSION = 95
+# The game loader (sub_1422AC170) rejects a file unless the version is 95
+# and the dword at offset 8 is 0x18020800; all 5,774 shipped LMTs match.
+GAME_HEADER_TAG = bytes.fromhex("0008021800000000")
 
 
 @dataclass(frozen=True)
@@ -211,7 +214,7 @@ def write_lmt_bytes(
     reconstructed_action,
     *,
     version: int = DEFAULT_VERSION,
-    header_unknown: bytes = b"\x00" * 8,
+    header_unknown: bytes = GAME_HEADER_TAG,
     action_id: int = 0,
     loop_frame: int = -1,
     flags: int = 0,

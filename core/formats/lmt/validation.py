@@ -9,6 +9,9 @@ from .model import LmtFile
 from .pose_evaluation import _PACKED as _PACKED_KEY_LAYOUTS
 from .quantized import unpack_quantized_fields
 
+_TIML_TYPE_TABLE = struct.Struct("<QQ")
+_TIML_TYPE_RECORD = struct.Struct("<QQIi")
+
 # Unpacked key records: codec -> (record size, delta format, delta offset).
 _FIXED_KEY_LAYOUTS = {3: (16, "<I", 12), 4: (8, "<H", 6), 5: (4, "<B", 3)}
 
@@ -33,11 +36,48 @@ def _last_key_delta(track) -> int | None:
     return int(unpack_quantized_fields(raw[-stride:], unit_bytes=unit_bytes, fields=fields)["frame"])
 
 
+def embedded_timl_type_problems(lmt: LmtFile, data: bytes) -> list[tuple[str, str]]:
+    """(code, message) for embedded TIML type records the game would refuse.
+
+    The LMT loader runs rTimeline::Track::verifyMetadata on every embedded
+    TIML payload and fails the whole file on an unregistered type or a wrong
+    check value.
+    """
+    from ..timl.validation import type_check_problem
+
+    problems: list[tuple[str, str]] = []
+    seen: set[int] = set()
+    for action in lmt.actions:
+        offset = int(action.header.timl_offset)
+        if not offset or offset in seen or offset + _TIML_TYPE_TABLE.size > len(data):
+            continue
+        seen.add(offset)
+        table, count = _TIML_TYPE_TABLE.unpack_from(data, offset)
+        for index in range(int(count)):
+            record = int(table) + index * _TIML_TYPE_RECORD.size
+            if record + _TIML_TYPE_RECORD.size > len(data):
+                break
+            _transforms, _count, type_hash, check_value = _TIML_TYPE_RECORD.unpack_from(data, record)
+            problem = type_check_problem(type_hash, check_value)
+            if problem is not None:
+                problems.append((problem[0], f"Action {action.id} TIML type {index}: {problem[1]}"))
+    return problems
+
+
 def validate_lmt(lmt: LmtFile) -> Report:
     report = Report()
 
     if lmt.header.signature != b"LMT\x00":
         report.add_error("lmt.signature", "File signature is not LMT\\x00.")
+
+    # The game loader rejects the whole file unless the version is 95 and the
+    # dword at offset 8 is 0x18020800 (every shipped LMT carries both).
+    if int(lmt.header.version) != 95 or bytes(lmt.header.unknown[:4]) != b"\x00\x08\x02\x18":
+        report.add_error(
+            "lmt.header_tag",
+            f"Header version {lmt.header.version} / tag {bytes(lmt.header.unknown[:4]).hex()} is not the "
+            "95 / 00080218 the game requires; it would refuse to load this file.",
+        )
 
     if len(lmt.entry_offsets) != lmt.header.entry_count:
         report.add_error("lmt.entry_count", "Entry offset table does not match header entry count.")

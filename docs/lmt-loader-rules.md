@@ -6,6 +6,15 @@ game depends on but the parser never needed. This page records those rules and
 the evidence for them. `Write Full LMT` and the standalone writer follow them,
 and `validate_lmt` reports a broken file.
 
+## Header tag
+
+Before it reads anything else, the loader checks for the `LMT\0` magic,
+version 95, and the dword `0x18020800` at offset 8. If any of them is wrong,
+it refuses the whole file. All 5,774 shipped LMTs carry exactly these values.
+The standalone writer (exports without a source file) used to write zeros
+there. It now writes the game's tag, and `validate_lmt` reports
+`lmt.header_tag`.
+
 ## Pointer relocation and the `flags2` bits
 
 The game's loader (MHW 421810, `sub_1422AC170`, the routine that checks the
@@ -39,6 +48,28 @@ recomputes them instead of copying them from the source. A table stays shared
 where the source shared it and both entries still hold identical tracks. If one
 partner is edited, each gets its own table and the old sharer's bit 0 clears.
 Bit 4 (`0x10`, mirrored entries) and the other bits are preserved.
+
+## TIML type check values
+
+For every embedded TIML payload it resolves, the loader calls
+`rTimeline::Track::verifyMetadata` (`0x14231F730`). Each TIML type record
+(`<QQIi>`: transform table, count, type hash, value) must name a registered
+`nTimeline` parameter class. Its last field must equal that class's check
+value: the game stores the value of vtable slot 7 when it registers its types
+(`rTimeline::populateTimlParamTypes`). Any mismatch fails the whole file.
+
+All 215 catalogued TIML types were resolved from the game code.
+`nTimelineParam::PlMotionInput` returns 9, `nTimelineParam::PlMotionCommon`
+returns 11, and every other type returns 0. That matches all 123 types used in
+shipped LMT and TIML files (325,091 embedded type records) with no
+disagreement.
+
+**Failure mode:** both TIML writers used to write 0 for every rebuilt type.
+That would make any rebuilt player-motion TIML (`PlMotionInput`,
+`PlMotionCommon`) fail the check, and the game would refuse the whole file.
+Writers now use `timl_type_check_value`. Validation reports
+`timl.type_unregistered` and `timl.type_check_value`; none are raised on any
+shipped file. The LMT writer refuses output with either error.
 
 ## Key streams must terminate on the last frame
 

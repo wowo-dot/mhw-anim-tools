@@ -56,19 +56,24 @@ Every write goes through `core/formats/lmt/merge_writer.py` or
 `docs/lmt-loader-rules.md`.
 
 1. An untouched export returns the source bytes exactly.
-2. `flags2` bit 0 (track table shared with an earlier entry) and bit 3 (TIML
+2. The header has version 95 and the tag `0x18020800` at offset 8
+   (`GAME_HEADER_TAG`). The loader refuses anything else.
+3. Every TIML type is a registered class carrying its check value
+   (`timl_type_check_value`: 9 for `PlMotionInput`, 11 for `PlMotionCommon`,
+   0 for the rest). A wrong value fails the whole file.
+4. `flags2` bit 0 (track table shared with an earlier entry) and bit 3 (TIML
    shared with an earlier entry) are computed from the written layout, never
    copied. The game relocates pointers in place and uses them to skip work.
-3. Every animated key stream starts at frame 0 and ends with exactly one
+5. Every animated key stream starts at frame 0 and ends with exactly one
    zero-delta record, on `frame_count - 1`. Gaps longer than a codec's delta
    field are split by keys on the interpolated line.
-4. `frame_count` is at least 1. A source-backed clip without keys keeps its
+6. `frame_count` is at least 1. A source-backed clip without keys keeps its
    source length.
-5. Lerp bases are 16-byte aligned. Translation reference vectors have `w = 1`;
+7. Lerp bases are 16-byte aligned. Translation reference vectors have `w = 1`;
    scale references have `w = 0`.
-6. `validate_lmt` reports no errors on any shipped LMT, and the writer refuses
-   output with `lmt.loader_flags` or `lmt.key_terminator` errors. Never relax a
-   check to make a test pass: fix the writer or the fixture.
+8. Validation reports no errors on any shipped LMT or TIML, and the writer
+   refuses output that breaks rules 2 to 5. Never relax a check to make a
+   test pass: fix the writer or the fixture.
 
 A new layout rule comes from the game (decompiled loader or sampler) and is
 confirmed across the whole extracted corpus before code relies on it.

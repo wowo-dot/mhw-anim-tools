@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import struct
 import unittest
+from core.formats.timl.semantics import hash_type
+
+# A TIML type the game registers (check value 0).
+REGISTERED_TYPE_HASH = hash_type("nTimelineParam::nWwiseTimeline::EventGroup00")
 
 from core.formats.timl.model import timl_data_type_name
 from core.formats.timl.reader import read_timl_data_bytes
@@ -32,7 +36,7 @@ def _build_minimal_timl_bytes() -> bytes:
     HEADER_STRUCT.pack_into(blob, header_offset, b"timl", LAYOUT_SIGNATURE, 0, entry_table_offset, 1)
     ENTRY_OFFSET_STRUCT.pack_into(blob, entry_table_offset, data_offset)
     DATA_STRUCT.pack_into(blob, data_offset, type_table_offset, 1, 11, 22, 60.0, 12.0, 3, 0x12345678)
-    TYPE_STRUCT.pack_into(blob, type_table_offset, transform_table_offset, 1, 0x00112233, 0)
+    TYPE_STRUCT.pack_into(blob, type_table_offset, transform_table_offset, 1, REGISTERED_TYPE_HASH, 0)
     TRANSFORM_STRUCT.pack_into(blob, transform_table_offset, keyframe_table_offset, 2, 0x44556677, 2)
     FLOAT_KEYFRAME_STRUCT.pack_into(blob, keyframe_table_offset + (0 * FLOAT_KEYFRAME_STRUCT.size), 1.0, 0.0, 0.0, 0.0, 1, 0)
     FLOAT_KEYFRAME_STRUCT.pack_into(blob, keyframe_table_offset + (1 * FLOAT_KEYFRAME_STRUCT.size), 2.5, 0.0, 0.0, 24.0, 2, 1)

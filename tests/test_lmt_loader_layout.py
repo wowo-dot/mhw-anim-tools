@@ -244,3 +244,18 @@ class BasisConventionTests(unittest.TestCase):
         tracks = read_lmt_bytes(write_lmt_bytes(action)).actions[0].tracks
         self.assertEqual(tracks[0].header.basis, (1.0, 2.0, 3.0, 1.0))
         self.assertEqual(tracks[1].header.basis, (1.0, 1.0, 1.0, 0.0))
+
+
+class HeaderTagTests(unittest.TestCase):
+    def test_standalone_writer_uses_the_game_header_tag(self):
+        action = _vector_action("Solo", 5, ((0, (1.0, 2.0, 3.0)), (4, (4.0, 5.0, 6.0))))
+        out = read_lmt_bytes(write_lmt_bytes(action))
+        self.assertEqual(out.header.version, 95)
+        self.assertEqual(out.header.unknown[:4], bytes.fromhex("00080218"))
+        self.assertEqual([d.code for d in validate_lmt(out).diagnostics if d.level == "error"], [])
+
+    def test_a_wrong_header_tag_is_a_load_error(self):
+        source = bytearray(_build_shared_table_container())
+        source[8:12] = b"\x00\x00\x00\x00"
+        codes = [d.code for d in validate_lmt(read_lmt_bytes(bytes(source))).diagnostics]
+        self.assertIn("lmt.header_tag", codes)

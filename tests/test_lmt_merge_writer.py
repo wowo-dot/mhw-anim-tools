@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import struct
 import unittest
+from core.formats.timl.semantics import hash_type
+
+# A TIML type the game registers (check value 0).
+REGISTERED_TYPE_HASH = hash_type("nTimelineParam::nWwiseTimeline::EventGroup00")
 
 from core.formats.lmt.export_context import RawTimlPayload
 from core.formats.lmt.decoder import decode_action_tracks
@@ -13,6 +17,7 @@ from core.formats.lmt.reader import read_lmt_bytes
 from core.formats.lmt.reconstructed import LmtReconstructedAction
 from core.formats.lmt.reconstructed import LmtReconstructedKeyframe
 from core.formats.lmt.reconstructed import LmtReconstructedTrack
+from core.formats.lmt.writer import GAME_HEADER_TAG
 from core.formats.lmt.writer import LERP_BASIS_STRUCT
 from core.formats.lmt.writer import TRACK_STRUCT
 from core.formats.timl.embedded_writer import build_embedded_timl_data_payload
@@ -43,11 +48,11 @@ def _build_source_container_with_shared_timl() -> tuple[bytes, bytes]:
         0,
         0,
     )
-    TIML_TYPE_STRUCT.pack_into(timl_payload, 48, timl_offset + 80, 1, 1234, 0)
+    TIML_TYPE_STRUCT.pack_into(timl_payload, 48, timl_offset + 80, 1, REGISTERED_TYPE_HASH, 0)
     TIML_TRANSFORM_STRUCT.pack_into(timl_payload, 80, timl_offset + 112, 1, 5678, 2)
     struct.pack_into("<ffffhh", timl_payload, 112, 1.0, 0.0, 0.0, 0.0, 0, 2)
     entry_count = 2
-    header = HEADER_STRUCT.pack(b"LMT\x00", 95, entry_count, b"ABCDEFGH")
+    header = HEADER_STRUCT.pack(b"LMT\x00", 95, entry_count, GAME_HEADER_TAG)
     entry_table = ENTRY_OFFSET_STRUCT.pack(32) + ENTRY_OFFSET_STRUCT.pack(128)
     action0 = ACTION_STRUCT.pack(
         0,
@@ -135,7 +140,7 @@ def _build_source_container_with_lerp_before_raw_tracks() -> bytes:
     raw0_offset = lerp1_offset + len(lerp1)
     raw1_offset = raw0_offset + len(raw0)
 
-    header = HEADER_STRUCT.pack(b"LMT\x00", 95, entry_count, b"ABCDEFGH")
+    header = HEADER_STRUCT.pack(b"LMT\x00", 95, entry_count, GAME_HEADER_TAG)
     entry_table = ENTRY_OFFSET_STRUCT.pack(action_offset)
     action = ACTION_STRUCT.pack(
         track_table_offset,
@@ -283,7 +288,7 @@ class LmtMergeWriterTests(unittest.TestCase):
         decoded = decode_action_tracks(merged_lmt.actions[0], strict=True)
 
         self.assertEqual(merged_lmt.header.version, 95)
-        self.assertEqual(merged_lmt.header.unknown, b"ABCDEFGH")
+        self.assertEqual(merged_lmt.header.unknown, GAME_HEADER_TAG)
         self.assertEqual(merged_lmt.header.entry_count, 2)
         self.assertEqual(tuple(action.id for action in merged_lmt.actions), (0, 1))
 
@@ -328,7 +333,7 @@ class LmtMergeWriterTests(unittest.TestCase):
             {
                 "type_index": 0,
                 "transform_index": 0,
-                "timeline_parameter_hash": 1234,
+                "timeline_parameter_hash": REGISTERED_TYPE_HASH,
                 "datatype_hash": 5678,
                 "data_type": 2,
                 "data_type_name": "float",

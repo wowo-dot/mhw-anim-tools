@@ -23,6 +23,7 @@ from .reader import TRANSFORM_STRUCT
 from .reader import TYPE_STRUCT
 from .reader import UNSIGNED_KEYFRAME_STRUCT
 from .semantics import get_data_type_semantics
+from .semantics import timl_type_check_value
 
 
 INTERPOLATION_NAME_TO_CODE = {
@@ -489,7 +490,7 @@ def build_embedded_timl_data_payload_from_sampled(
             absolute_transform_offset,
             len(type_record["transforms"]),
             int(type_record["timeline_hash"]),
-            0,
+            int(timl_type_check_value(type_record["timeline_hash"]) or 0),
         )
         for transform_record in type_record["transforms"]:
             absolute_keyframe_offset = (
@@ -834,7 +835,7 @@ def build_embedded_timl_data_payload(
             absolute_transform_table_offset,
             len(type_record["transform_records"]),
             int(type_record["timeline_hash"]),
-            0,
+            int(timl_type_check_value(type_record["timeline_hash"]) or 0),
         )
 
         for transform_index, transform_record in enumerate(type_record["transform_records"]):
