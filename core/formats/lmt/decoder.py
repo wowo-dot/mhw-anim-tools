@@ -270,6 +270,12 @@ def decode_track_samples(action, track, track_index: int, *, strict: bool = Fals
                 bone_id=track.header.bone_id,
             )
         samples = _decode_supported_track(track)
+        if not samples:
+            # The game never plays the header root vectors (all three binding
+            # routines derive root motion from the root tracks), so a static
+            # root track stays static: no tail key that Blender would
+            # interpolate across the whole clip.
+            tail_value = None
         return LmtDecodedTrack(
             track_index=track_index,
             bone_id=track.header.bone_id,

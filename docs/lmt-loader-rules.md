@@ -131,6 +131,37 @@ million translation and root-translation tracks. Scale references use
 `w = 0.0`. Re-encoded tracks follow this; previously every vector reference
 was written with `w = 0.0`.
 
+## Root motion
+
+All three skeletal binding routines (`0x14224C200`, `0x14237C980`,
+`0x142642A30`) read the action header the same way:
+
+- end time = `frame_count - 1`;
+- loop time = the loop frame, or 0.0 with a "non-looping" flag when the loop
+  frame is negative;
+- the flags dword at `+0x40`: flags bits 0 and 1, and `flags2 & 0x10`, which
+  marks a mirrored entry.
+
+The per-loop root delta is the root translation track at the end time minus
+its value at the loop time. The rotation delta is `R(end) · R(loop)⁻¹`. The
+header vectors at `+0x20` (translation) and `+0x30` (rotation) are only a
+fallback for a negative loop time, which none of the routines produces, so
+skeletal playback never uses them. In shipped files they usually hold the
+root at the end or that same delta, and something else in about 3% of clips.
+
+So root motion in game depends on the root tracks (checked by the native
+sampler run), on `frame_count`, and on the loop frame. Unedited headers are
+preserved byte for byte. Edited clips write the importer's tail value there,
+which the game ignores.
+
+**Failure mode:** the importer used to give every root track a "tail" key at
+frame N holding the header vector, even a static one. On a static root (for
+example cutscene clips in `event/evc0034/pl000_00`), Blender interpolated that
+key across the whole clip. The root slid in Blender, and an untouched export
+re-encoded the slide as real motion, which the game would play. Only root
+tracks that have keys now get a tail; static roots stay static, and the header
+value is preserved.
+
 ## Alignment
 
 Shipped files keep action headers and TIML payloads 16-byte aligned, and every

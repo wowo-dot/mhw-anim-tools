@@ -154,7 +154,9 @@ class LmtDecoderTests(unittest.TestCase):
         self.assertEqual(track.keyframes[0].value, (1.25, 2.5, -3.75))
         self.assertEqual(track.keyframes[1].value, (4.0, 5.0, 6.0))
 
-    def test_decode_root_translation_tail_uses_action_header(self):
+    def test_static_root_translation_gets_no_tail_key(self):
+        # The game never plays the header root vectors, so a static root
+        # track stays static; the header value is kept, not keyed.
         lmt = read_lmt_bytes(
             build_lmt_with_track(
                 buffer_type=1,
@@ -169,9 +171,10 @@ class LmtDecoderTests(unittest.TestCase):
         decoded = decode_action_tracks(lmt.actions[0], strict=True)
         track = decoded.tracks[0]
         self.assertEqual(track.basis_value, (0.5, 1.0, 1.5))
-        self.assertEqual(track.tail_value, (9.0, 8.0, 7.0))
-        self.assertEqual(track.tail_frame, 40)
+        self.assertIsNone(track.tail_value)
+        self.assertIsNone(track.tail_frame)
         self.assertEqual(track.keyframes, ())
+        self.assertEqual(lmt.actions[0].header.translation[:3], (9.0, 8.0, 7.0))
 
     def test_decode_vector_lerp_keyframes(self):
         raw_buffer = struct.pack(

@@ -37,8 +37,9 @@ class LmtWriterTests(unittest.TestCase):
 
         self.assertEqual(report.error_count, 0)
         self.assertEqual(track.basis_value, (0.0, 0.0, 0.0))
-        self.assertEqual(track.tail_frame, 10)
-        self.assertEqual(track.tail_value, (5.0, 6.0, 7.0))
+        # The tail is written to the action header; a static root track has no tail key.
+        self.assertEqual(lmt.actions[0].header.translation[:3], (5.0, 6.0, 7.0))
+        self.assertIsNone(track.tail_value)
         self.assertEqual(track.keyframes, ())
 
     def test_write_basis_only_action_preserves_nonzero_duration(self):
@@ -89,9 +90,10 @@ class LmtWriterTests(unittest.TestCase):
 
         self.assertEqual(track.buffer_type, 2)
         self.assertEqual(track.keyframes, ())
-        self.assertEqual(track.tail_frame, 59)
+        self.assertIsNone(track.tail_frame)
         self.assertAlmostEqual(track.basis_value[0], 0.9656599760055542, delta=1e-6)
-        self.assertAlmostEqual(track.tail_value[0], 0.9656599760055542, delta=1e-6)
+        # The tail lands in the header rotation (stored xyzw) without being normalized.
+        self.assertAlmostEqual(lmt.actions[0].header.rotation_lerp[3], 0.9656599760055542, delta=1e-6)
 
     def test_write_preserves_explicit_source_header_version_and_unknown_bytes(self):
         source = LmtReconstructedAction(
