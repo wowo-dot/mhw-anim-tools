@@ -25,6 +25,10 @@ tmp*.efx
 *.bak
 corpus_scans/
 
+# Machine-specific agent notes
+AGENTS.local.md
+CLAUDE.local.md
+
 # OS/editor noise
 Thumbs.db
 Desktop.ini
