@@ -104,9 +104,11 @@ Export explicit edits and rebuild from the resulting source when intended.
 Missing raw components are export errors. Preservation comparisons now match
 each duplicate slot and preserve an entire identity only if all its slots match;
 an edited earlier slot cannot disappear behind an unchanged later one.
-The legacy UI workflow still disables automatic whole-identity reuse for
-duplicate-bearing actions. Exact bytes or explicit per-slot preservation use
-the source snapshot/slot APIs above, not an implicit guarantee for raw UI edits.
+The UI export now applies this slot-aware preservation to duplicate-bearing
+actions too. Earlier versions disabled it for them, which re-encoded every track
+of such an action even when nothing changed. An identity is kept only if all
+of its slots are unchanged, and each slot is restored by index. Untouched
+cutscene clips with repeated identities now export byte-identical.
 
 ## Evidence and limits
 

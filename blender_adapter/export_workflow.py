@@ -1027,13 +1027,12 @@ def _augment_source_metadata_with_action(
     replacement_timl_payloads = dict(metadata.replacement_timl_payloads)
     if source_action is not None:
         decoded_source_action = decode_action_tracks(source_action, strict=False)
-        if metadata.source_context is not None and metadata.source_context.duplicate_track_identities:
-            preserve_source_track_identities = frozenset()
-        else:
-            preserve_source_track_identities = identify_preservable_decoded_track_identities(
-                decoded_source_action,
-                sampling_result.sampled_tracks,
-            )
+        # Slot-aware: an identity with repeated slots is kept only when every
+        # one of its slots is unchanged, and each slot is restored by index.
+        preserve_source_track_identities = identify_preservable_decoded_track_identities(
+            decoded_source_action,
+            sampling_result.sampled_tracks,
+        )
         raw_quaternion_source_identities = identify_raw_sensitive_quaternion_identities(decoded_source_action)
         if raw_quaternion_source_identities:
             preserved_raw_sensitive = raw_quaternion_source_identities & set(preserve_source_track_identities)
