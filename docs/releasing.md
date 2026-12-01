@@ -55,3 +55,15 @@ unchanged. The tag was not moved.
 The live v1.0.2-to-v1.1.0 update passes all 122 package file hashes, backup,
 reload, registration and subsequent update-status checks. The local receipt
 is `corpus_scans/releases/v1.1.0/release_verification.json`.
+
+## v1.2.0 publication evidence
+
+The tag points to `aeee66e`. The published package SHA256 is
+`df54f84154cbcaf38a0ecce4339f81b44ce1f354876094f7a1ac9f90a506185f`, and the
+downloaded public asset matches it. The package test passes on Blender 4.5.10
+and 5.2.2. On both versions the updater was rehearsed from the local tag
+archive, then checked against the live feed. Both passes went from v1.1.0 to
+v1.2.0 and covered backup, all 125 package file hashes, registration, the
+helper UI and "no further update". `tools/roundtrip_check.py` passed 40/40 on
+both Blenders for the same code. The local receipt is
+`corpus_scans/releases/v1.2.0/release_verification.json`.
