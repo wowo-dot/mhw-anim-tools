@@ -162,6 +162,38 @@ re-encoded the slide as real motion, which the game would play. Only root
 tracks that have keys now get a tail; static roots stay static, and the header
 value is preserved.
 
+## Playback clock and looping
+
+The layer update (`sub_14224D530`) keeps each clip's time as a float and
+advances it by `dt × speed` every frame. The binding sets end = `frame_count −
+1` and loop = the loop frame.
+
+- **Non-looping** (loop frame −1): time clamps at the end frame, and the
+  clip's end callback fires. Playing backwards, it clamps at 0.
+- **Looping**: when time passes the end frame, the end callback and a
+  "looped" event fire, and **`time −= (end − loop)`**. The root position gains
+  the per-loop root delta on every wrap (see [Root motion](#root-motion)).
+  Playing backwards, it wraps the other way. If `end − loop` is 0 (17 shipped
+  clips loop on their last frame), no distance is wrapped or accumulated.
+
+So the last frame and the loop frame are the same instant in a loop. 8,876
+shipped looping clips have bone tracks to compare: 56% end exactly on their
+loop-frame pose, and another 23% match on at least 90% of their bone tracks.
+For a seamless loop, make the last frame's pose equal the loop frame's pose.
+Most looping clips loop to frame 0 (8,805; 696 loop mid-clip).
+
+## Action flag bits 0 and 1
+
+The byte at action `+0x40` is 0 on 40,119 actions, 1 on 63,680 (61%, every
+family), and 2 on 1,241 (705 weapons, 259 cutscenes). No action has both
+bits. The binding routines copy them into the layer state as `0x4000` and
+`0x100000`, but no code in the animation system reads those state bits (a
+whole-binary scan for loads of the state flags followed by those tests found
+none). They are probably engine options MHW does not use. The writer keeps
+them byte for byte, and new entries take the source's or 0.
+
+The three null fields in the action header are zero in every shipped action.
+
 ## Mirrored entries
 
 `flags2 & 0x10` marks a mirrored entry. Binding turns it into a state flag

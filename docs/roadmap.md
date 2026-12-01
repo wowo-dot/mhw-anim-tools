@@ -28,7 +28,7 @@ Read-only work that does not change exports, so it can run during the soak.
 1. ✅ Loader, sampler, binding, root motion ([LMT loader rules](lmt-loader-rules.md))
 2. ✅ Mirroring ([mirrored entries](lmt-loader-rules.md#mirrored-entries))
 3. ✅ TIML playback ([TIML playback rules](timl-playback-rules.md))
-4. ⬜ Small leftovers: action flag bits 0 and 1, loop and transition use
+4. ✅ Playback clock, looping and action flags ([LMT loader rules](lmt-loader-rules.md#playback-clock-and-looping))
 5. ⬜ Community spec: LMT v95 and embedded TIML as the game reads them
 
 Not planned unless a real bug points there: blending and layer weights, IK,
