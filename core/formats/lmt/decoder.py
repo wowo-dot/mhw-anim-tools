@@ -26,8 +26,9 @@ RECOVERABLE_DECODE_ERRORS = (
 
 
 def _normalized_unsigned(raw_value: int, bits: int) -> float:
-    denominator = (1 << bits) - 1
-    return int(raw_value) / denominator
+    # The game decodes lerp-quantized fields as (raw - 8) / (2**bits - 16);
+    # every shipped field lies in 8 .. 2**bits - 8.
+    return (int(raw_value) - 8) / ((1 << bits) - 16)
 
 
 def _signed_fraction(raw_value: int, bits: int) -> float:

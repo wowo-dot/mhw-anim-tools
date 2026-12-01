@@ -58,8 +58,8 @@ def _pack_quantized_units(fields: list[tuple[int, int]], unit_bits: int) -> byte
 
 
 def _encode_unsigned(value: float, bits: int) -> int:
-    denominator = (1 << bits) - 1
-    return round(value * denominator)
+    # The game's lerp quantization: raw = 8 + value * (2**bits - 16).
+    return round(value * ((1 << bits) - 16)) + 8
 
 
 def _encode_q14(value: float) -> int:
@@ -176,7 +176,7 @@ class LmtDecoderTests(unittest.TestCase):
     def test_decode_vector_lerp_keyframes(self):
         raw_buffer = struct.pack(
             "<4B4B",
-            0,
+            _encode_unsigned(0.0, 8),
             _encode_unsigned(0.5, 8),
             _encode_unsigned(1.0, 8),
             3,
@@ -201,11 +201,11 @@ class LmtDecoderTests(unittest.TestCase):
         track = decoded.tracks[0]
         self.assertEqual([sample.frame for sample in track.keyframes], [0, 3])
         self.assertAlmostEqual(track.keyframes[0].value[0], -1.0, places=5)
-        self.assertAlmostEqual(track.keyframes[0].value[1], 12.007843137254902, places=6)
+        self.assertAlmostEqual(track.keyframes[0].value[1], 12.0, places=6)
         self.assertAlmostEqual(track.keyframes[0].value[2], 106.0, places=5)
         self.assertAlmostEqual(track.keyframes[1].value[0], 1.0, places=5)
         self.assertAlmostEqual(track.keyframes[1].value[1], 10.0, places=5)
-        self.assertAlmostEqual(track.keyframes[1].value[2], 101.50588235294117, places=6)
+        self.assertAlmostEqual(track.keyframes[1].value[2], 101.5, places=6)
 
     def test_decode_q14_quaternion_keyframes(self):
         raw_buffer = _pack_bits(
@@ -272,10 +272,10 @@ class LmtDecoderTests(unittest.TestCase):
     def test_decode_q9_quaternion_lerp_respects_byte_boundary_order(self):
         raw_buffer = _pack_quantized_units(
             [
-                (_encode_unsigned(393.0 / 511.0, 9), 9),
-                (_encode_unsigned(96.0 / 511.0, 9), 9),
-                (_encode_unsigned(301.0 / 511.0, 9), 9),
-                (_encode_unsigned(150.0 / 511.0, 9), 9),
+                (_encode_unsigned(372.0 / 496.0, 9), 9),
+                (_encode_unsigned(93.0 / 496.0, 9), 9),
+                (_encode_unsigned(310.0 / 496.0, 9), 9),
+                (_encode_unsigned(155.0 / 496.0, 9), 9),
                 (1, 4),
             ],
             8,
@@ -296,10 +296,10 @@ class LmtDecoderTests(unittest.TestCase):
         track = decoded.tracks[0]
 
         self.assertEqual(track.keyframes[0].frame, 0)
-        self.assertAlmostEqual(track.keyframes[0].value[0], 150.0 / 511.0, places=6)
-        self.assertAlmostEqual(track.keyframes[0].value[1], 393.0 / 511.0, places=6)
-        self.assertAlmostEqual(track.keyframes[0].value[2], 96.0 / 511.0, places=6)
-        self.assertAlmostEqual(track.keyframes[0].value[3], 301.0 / 511.0, places=6)
+        self.assertAlmostEqual(track.keyframes[0].value[0], 155.0 / 496.0, places=6)
+        self.assertAlmostEqual(track.keyframes[0].value[1], 372.0 / 496.0, places=6)
+        self.assertAlmostEqual(track.keyframes[0].value[2], 93.0 / 496.0, places=6)
+        self.assertAlmostEqual(track.keyframes[0].value[3], 310.0 / 496.0, places=6)
 
     def test_non_strict_decode_records_error_for_bad_stride(self):
         raw_buffer = b"\x00" * 7

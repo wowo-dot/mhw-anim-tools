@@ -118,13 +118,19 @@ def coerce_lerp_basis(values) -> tuple[float, float, float, float] | None:
 
 
 def normalized_unsigned(raw_value: int, bits: int) -> float:
-    denominator = (1 << bits) - 1
-    return int(raw_value) / denominator
+    """The game's decode of a lerp-quantized field: (raw - 8) / (2**bits - 16)."""
+    return (int(raw_value) - 8) / ((1 << bits) - 16)
 
 
 def encode_normalized_unsigned(value: float, bits: int) -> int:
-    denominator = (1 << bits) - 1
-    return round(float(value) * denominator)
+    """Inverse of normalized_unsigned, kept in the band 8 .. 2**bits - 8.
+
+    All ~1.29 billion lerp-quantized fields in shipped files lie in that band.
+    Below 8 the game's unsigned arithmetic wraps, turning a rotation into
+    identity or throwing a translation far away.
+    """
+    raw = round(float(value) * ((1 << bits) - 16)) + 8
+    return min(max(raw, 8), (1 << bits) - 8)
 
 
 def _buffer_delta_limit(buffer_type: int) -> int:
@@ -164,8 +170,8 @@ def _quantize_vector_component(
     else:
         normalized = (float(value) - float(add)) / float(mult)
         normalized_tolerance = float(tolerance) / max(abs(float(mult)), _LERP_COMPONENT_EPSILON)
-        min_normalized = normalized_unsigned(0, bits)
-        max_normalized = normalized_unsigned((1 << bits) - 1, bits)
+        min_normalized = normalized_unsigned(8, bits)
+        max_normalized = normalized_unsigned((1 << bits) - 8, bits)
         if normalized < min_normalized - normalized_tolerance or normalized > max_normalized + normalized_tolerance:
             raise ValidationError("Vector lerp component falls outside the source lerp basis range.")
         normalized = min(max_normalized, max(min_normalized, normalized))
@@ -190,8 +196,8 @@ def _quantize_quaternion_component(
     else:
         normalized = (float(value) - float(add)) / float(mult)
         normalized_tolerance = float(tolerance) / max(abs(float(mult)), _LERP_COMPONENT_EPSILON)
-        min_normalized = normalized_unsigned(0, bits)
-        max_normalized = normalized_unsigned((1 << bits) - 1, bits)
+        min_normalized = normalized_unsigned(8, bits)
+        max_normalized = normalized_unsigned((1 << bits) - 8, bits)
         if normalized < min_normalized - normalized_tolerance or normalized > max_normalized + normalized_tolerance:
             raise ValidationError("Quaternion lerp component falls outside the source lerp basis range.")
         normalized = min(max_normalized, max(min_normalized, normalized))

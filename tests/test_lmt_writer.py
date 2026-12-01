@@ -310,8 +310,8 @@ class LmtWriterTests(unittest.TestCase):
         self.assertEqual(decoded.tracks[1].basis_value, (1.0, 0.0, 0.0))
 
     def test_write_source_u8_vector_lerp_roundtrips(self):
-        first_value = (-1.0, 12.007843137254902, 106.0)
-        second_value = (1.0, 10.0, 101.50588235294117)
+        first_value = (-1.0, 12.0, 106.0)
+        second_value = (1.0, 10.0, 101.5)
         source = LmtReconstructedAction(
             action_name="VectorLerp8",
             frame_start=0,
@@ -354,7 +354,7 @@ class LmtWriterTests(unittest.TestCase):
         self.assertAlmostEqual(track.keyframes[1].value[2], second_value[2], delta=1e-4)
 
     def test_write_source_u8_vector_lerp_promotes_to_u16(self):
-        first_value = (-1.0, 12.007843137254902, 106.0)
+        first_value = (-1.0, 12.0, 106.0)
         source = LmtReconstructedAction(
             action_name="VectorLerpPromote",
             frame_start=0,

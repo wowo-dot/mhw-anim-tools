@@ -244,8 +244,8 @@ class LmtExportPlanTests(unittest.TestCase):
         self.assertTrue(any("Splitting a 300-frame gap" in note for note in plan.tracks[0].notes))
 
     def test_source_u8_vector_lerp_is_preserved_when_values_fit(self):
-        first_value = (-1.0, 12.007843137254902, 106.0)
-        second_value = (1.0, 10.0, 101.50588235294117)
+        first_value = (-1.0, 12.0, 106.0)
+        second_value = (1.0, 10.0, 101.5)
         action = LmtReconstructedAction(
             action_name="SourceVectorLerp",
             frame_start=0,
@@ -281,7 +281,7 @@ class LmtExportPlanTests(unittest.TestCase):
         self.assertEqual(plan.tracks[0].lerp_add, (-1.0, 10.0, 100.0, 0.0))
 
     def test_source_u8_vector_lerp_promotes_to_u16_when_delta_overflows(self):
-        first_value = (-1.0, 12.007843137254902, 106.0)
+        first_value = (-1.0, 12.0, 106.0)
         action = LmtReconstructedAction(
             action_name="PromoteVectorLerp",
             frame_start=0,

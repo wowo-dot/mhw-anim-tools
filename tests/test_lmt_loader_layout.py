@@ -259,3 +259,42 @@ class HeaderTagTests(unittest.TestCase):
         source[8:12] = b"\x00\x00\x00\x00"
         codes = [d.code for d in validate_lmt(read_lmt_bytes(bytes(source))).diagnostics]
         self.assertIn("lmt.header_tag", codes)
+
+
+class LerpQuantizationBandTests(unittest.TestCase):
+    """The game decodes lerp fields as (raw - 8) / (2**bits - 16); below 8 it wraps."""
+
+    def test_encoder_stays_in_the_games_band(self):
+        from core.formats.lmt.encoding import encode_normalized_unsigned, normalized_unsigned
+
+        for bits in (7, 8, 9, 11, 14, 16):
+            top = (1 << bits) - 8
+            self.assertEqual(encode_normalized_unsigned(-1e-6, bits), 8)
+            self.assertEqual(encode_normalized_unsigned(0.0, bits), 8)
+            self.assertEqual(encode_normalized_unsigned(1.0, bits), top)
+            self.assertEqual(encode_normalized_unsigned(1.0 + 1e-6, bits), top)
+            self.assertAlmostEqual(normalized_unsigned(8, bits), 0.0)
+            self.assertAlmostEqual(normalized_unsigned(top, bits), 1.0)
+
+    def test_import_decoder_agrees_with_the_native_rule(self):
+        import math
+        from dataclasses import replace
+
+        from core.formats.lmt.model import LmtAction
+        from core.formats.lmt.pose_evaluation import compile_pose_curve
+        from tests.pose_test_support import action, animated
+
+        for codec in (4, 5, 7, 11, 12, 13, 14, 15):
+            track = animated(codec)
+            decoded = decode_action_tracks(action((track,)), strict=True).tracks[0]
+            curve = compile_pose_curve(track)
+            for key, (frame, native) in zip(decoded.keyframes, zip(curve.frames, curve.values)):
+                self.assertEqual(key.frame, frame)
+                legacy = tuple(key.value)
+                if curve.quaternion:
+                    norm = lambda q: tuple(x / math.sqrt(sum(y * y for y in q)) for x in q)
+                    legacy, native = norm(legacy), norm(native)
+                    if sum(a * b for a, b in zip(legacy, native)) < 0:
+                        native = tuple(-x for x in native)
+                for a, b in zip(legacy, native):
+                    self.assertAlmostEqual(a, b, delta=1e-5, msg=f"codec {codec} frame {frame}")

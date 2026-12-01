@@ -70,7 +70,9 @@ Every write goes through `core/formats/lmt/merge_writer.py` or
 6. `frame_count` is at least 1. A source-backed clip without keys keeps its
    source length.
 7. Lerp bases are 16-byte aligned. Translation reference vectors have `w = 1`;
-   scale references have `w = 0`.
+   scale references have `w = 0`. Quantized lerp fields use the game's
+   `(raw - 8) / (2**bits - 16)` and stay in `8 .. 2**bits - 8`; below 8 the
+   game wraps.
 8. Validation reports no errors on any shipped LMT or TIML, and the writer
    refuses output that breaks rules 2 to 5. Never relax a check to make a
    test pass: fix the writer or the fixture.
@@ -120,9 +122,9 @@ confirmed across the whole extracted corpus before code relies on it.
 1. Unit tests pass.
 2. For import, export or writer changes: a headless round trip on real files
    in Blender 4.5 and 5.2. The untouched export must be byte-identical. The
-   edited output must validate and decode with
-   `core/formats/lmt/pose_evaluation.compile_pose_curve` (the native-rule
-   sampler).
+   edited output must validate and pass `tools/verify_export_native.py`,
+   which runs the game's own loader and sampler on it (local only; see
+   `docs/lmt-loader-rules.md`).
 3. For format-rule changes: corpus-wide validation.
 4. Before a release that changes written bytes: an in-game check by a tester.
 

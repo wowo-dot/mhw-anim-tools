@@ -99,6 +99,23 @@ the line between its endpoints. The game interpolates linearly (quaternions:
 shortest hemisphere, then normalize), so those keys play back identically.
 Previously such holds made the export fail.
 
+## Lerp quantization band
+
+The quantized codecs (vectors 4 and 5; quaternions 7 and 11–15) store each
+component as an unsigned field that the game decodes as
+`(raw - 8) / (2**bits - 16)`, scaled by the track's lerp basis. The
+subtraction is unsigned, so a field below 8 wraps to a huge value. A rotation
+then normalizes to identity, and a translation is thrown far away. All ~1.29
+billion quantized fields in shipped files lie in `8 .. 2**bits - 8`.
+
+**Failure mode:** the encoder and the import decoder used
+`raw / (2**bits - 1)`. A value at the bottom of a track's range encoded to
+raw 0–7, so re-encoded bones snapped or flew off in game. Imports were also
+slightly off from what the game plays, by up to ~3% of the range for 8-bit
+vector fields and more for the 7-bit quaternion codec. Both now use the game's
+formula, and encoding clamps to the band. The game's own sampler confirmed
+the bad values and the fix (see "Checking exports with the game's own code").
+
 ## Clip length
 
 No shipped clip has `frame_count` 0. 7,230 clips hold only static values:
@@ -124,6 +141,29 @@ writers now align lerp bases to 16 bytes.
 
 When nothing changed, `Write Full LMT` returns the source file's bytes
 unchanged, instead of rebuilding an equivalent file.
+
+## Checking exports with the game's own code
+
+`tools/verify_export_native.py EXPORTED.lmt [--source SOURCE.lmt]` runs
+saved, unmodified MHW 421810 code on a file in the Unicorn emulator. It is a
+local research tool: it needs the analysis image and vendored Unicorn from the
+native-binding evidence folder, and neither is distributed.
+
+- **Loader:** the real `sub_1422AC170` reads the file (stream and allocator
+  stubbed), checks the header, relocates pointers and verifies TIML types. The
+  tool then walks the result like game code and reports every pointer left as
+  a raw offset or relocated twice.
+- **Sampler:** the real sampler at `0x142234010` plays every animated track
+  (with `--source`, only changed tracks) at whole and half frames, including
+  the last half frame. A guard page after each key buffer catches over-reads.
+  Results are compared with `pose_evaluation`.
+
+It caught every bug on this page that it covers. Lyra's broken export has
+2,163 key buffer pointers left unrelocated. The missing terminator shows up
+as a read past the buffer, and quantized values below 8 decode to identity.
+Shipped files, and exports from the fixed writer, pass. A file takes a few
+seconds. Run one file per process: reusing one emulator across many files
+has crashed Unicorn itself.
 
 ## Reproducing the evidence
 
