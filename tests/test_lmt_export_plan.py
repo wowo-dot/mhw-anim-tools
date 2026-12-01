@@ -219,7 +219,7 @@ class LmtExportPlanTests(unittest.TestCase):
         self.assertEqual(plan.error_count, 1)
         self.assertFalse(plan.tracks[0].supported)
 
-    def test_q14_quaternion_delta_overflow_is_visible_during_planning(self):
+    def test_q14_quaternion_long_gap_is_planned_as_split_keys(self):
         action = LmtReconstructedAction(
             action_name="HugeQuaternionDelta",
             frame_start=0,
@@ -238,9 +238,10 @@ class LmtExportPlanTests(unittest.TestCase):
 
         plan = plan_reconstructed_action_export(action)
 
-        self.assertEqual(plan.error_count, 1)
-        self.assertFalse(plan.tracks[0].supported)
-        self.assertIn("255-frame limit", plan.diagnostics[0].message)
+        self.assertEqual(plan.error_count, 0)
+        self.assertTrue(plan.tracks[0].supported)
+        self.assertEqual(plan.tracks[0].buffer_type, 6)
+        self.assertTrue(any("Splitting a 300-frame gap" in note for note in plan.tracks[0].notes))
 
     def test_source_u8_vector_lerp_is_preserved_when_values_fit(self):
         first_value = (-1.0, 12.007843137254902, 106.0)

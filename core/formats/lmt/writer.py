@@ -97,7 +97,7 @@ def _action_tail_header_values(reconstructed_action) -> tuple[tuple[float, float
 
 
 def _prepare_encoded_keyframes(track, terminal_frame: int, *, max_delta: int | None = None):
-    prepared = prepare_track_keyframes(track, terminal_frame)
+    prepared = prepare_track_keyframes(track, terminal_frame, max_delta=max_delta)
     if max_delta is not None:
         for _frame, _value, delta in prepared:
             if delta > int(max_delta):
@@ -141,11 +141,13 @@ def _encode_q14_track(track, action_frame_count: int) -> bytes:
 def _basis_xyzw(track, usage_info) -> tuple[float, float, float, float]:
     if usage_info.is_quaternion:
         return wxyz_to_xyzw(tuple(float(component) for component in track.basis_value))
+    # Shipped files store translation references as points (w = 1.0 on
+    # 99.6% of ~2.4M translation tracks) and scale references with w = 0.0.
     return (
         float(track.basis_value[0]),
         float(track.basis_value[1]),
         float(track.basis_value[2]),
-        0.0,
+        1.0 if usage_info.transform == "translation" else 0.0,
     )
 
 
@@ -259,7 +261,7 @@ def write_lmt_bytes(
 
     current_buffer_offset = fcurve_offset + track_table_size
     track_headers = []
-    buffer_chunks: list[bytes] = []
+    placed_chunks: list[tuple[int, bytes]] = []
     for item in encoded_tracks:
         raw_buffer = item["raw_buffer"]
         lerp_bytes = b""
@@ -271,9 +273,14 @@ def write_lmt_bytes(
         buffer_offset = current_buffer_offset if raw_buffer else 0
         if raw_buffer:
             current_buffer_offset = _align(current_buffer_offset + len(raw_buffer), 4)
+        if lerp_bytes:
+            # Every shipped LMT keeps lerp bases 16-byte aligned.
+            current_buffer_offset = _align(current_buffer_offset, 16)
         lerp_offset = current_buffer_offset if lerp_bytes else 0
         if lerp_bytes:
             current_buffer_offset = _align(current_buffer_offset + len(lerp_bytes), 4)
+        placed_chunks.append((buffer_offset, raw_buffer))
+        placed_chunks.append((lerp_offset, lerp_bytes))
         track_headers.append(
             TRACK_STRUCT.pack(
                 int(item["planned"].buffer_type),
@@ -288,10 +295,6 @@ def write_lmt_bytes(
                 int(lerp_offset),
             )
         )
-        if raw_buffer:
-            buffer_chunks.append(raw_buffer)
-        if lerp_bytes:
-            buffer_chunks.append(lerp_bytes)
 
     data.extend(
         ACTION_STRUCT.pack(
@@ -306,7 +309,8 @@ def write_lmt_bytes(
             *root_rotation_xyzw,
             int(flags),
             b"\x00\x00",
-            int(flags2),
+            # A lone entry shares no relocated table/TIML (loader bits 0 and 3).
+            int(flags2) & ~0x09 & 0xFF,
             0,
             0,
             0,
@@ -317,9 +321,13 @@ def write_lmt_bytes(
     )
     for packed_track in track_headers:
         data.extend(packed_track)
-    for raw_buffer in buffer_chunks:
-        data.extend(raw_buffer)
-        _pad_to(data, 4)
+    for chunk_offset, chunk in placed_chunks:
+        if not chunk:
+            continue
+        if len(data) < chunk_offset:
+            data.extend(b"\x00" * (chunk_offset - len(data)))
+        data.extend(chunk)
+    _pad_to(data, 4)
     return bytes(data)
 
 

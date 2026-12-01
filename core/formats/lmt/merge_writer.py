@@ -23,6 +23,7 @@ from ...diagnostics.errors import ValidationError
 from .export_context import extract_raw_timl_payload_layouts
 from .export_plan import plan_reconstructed_action_export
 from .export_plan import resolve_action_frame_count
+from .reader import read_lmt_bytes
 from .semantics import get_usage_semantics
 from .writer import ACTION_STRUCT
 from .writer import DEFAULT_VERSION
@@ -39,6 +40,17 @@ from .writer import _track_write_metadata
 
 
 UINT64_STRUCT = struct.Struct("<Q")
+
+# The game's LMT loader (rMotionList load, MHW 421810 sub_1422AC170) turns file
+# offsets into pointers in place, walking entries in index order. flags2 bit 0
+# makes it skip an action whose track table an earlier entry already relocated;
+# bit 3 does the same for a TIML payload an earlier entry already resolved.
+# Every shipped LMT follows this exactly, so the bits describe the written
+# layout: the writer recomputes them and never copies them from the source.
+FLAGS2_TRACK_TABLE_RELOCATED = 0x01
+FLAGS2_TIML_RELOCATED = 0x08
+FLAGS2_LAYOUT_BITS = FLAGS2_TRACK_TABLE_RELOCATED | FLAGS2_TIML_RELOCATED
+LERP_BASIS_ALIGNMENT = 16
 
 
 @dataclass(frozen=True)
@@ -70,6 +82,7 @@ class _SerializedAction:
     null3: tuple[int, int, int, int, int]
     timl_source_offset: int
     tracks: tuple[_SerializedTrack, ...]
+    source_fcurve_offset: int = 0
 
 
 def _action_by_id(lmt, action_id: int):
@@ -145,6 +158,7 @@ def _serialize_source_action(action) -> _SerializedAction:
         null3=tuple(int(value) for value in action.header.null3),
         timl_source_offset=int(action.header.timl_offset),
         tracks=tuple(_serialize_source_track(track) for track in action.tracks),
+        source_fcurve_offset=int(action.header.fcurve_offset),
     )
 
 
@@ -213,6 +227,16 @@ def _serialize_reconstructed_action(
     metadata_map = track_metadata_by_identity or _source_track_metadata_map(source_action)
     metadata_map_by_index = track_metadata_by_index or _source_track_metadata_map_by_index(source_action)
     preserve_source_identities = frozenset(preserve_source_identities or ())
+    if preserve_source_identities and resolve_action_frame_count(reconstructed_action) != int(source_action.header.frame_count):
+        # Raw source key streams terminate on the source's last frame. A clip
+        # that changed length re-encodes them so each ends on its new last
+        # frame, as every shipped track does; static records stay preserved.
+        animated_identities = {
+            (int(track.header.bone_id), int(track.header.usage))
+            for track in source_action.tracks
+            if int(track.header.buffer_type) not in (1, 2)
+        }
+        preserve_source_identities = preserve_source_identities - animated_identities
     plan = plan_reconstructed_action_export(
         reconstructed_action,
         track_metadata_by_identity=metadata_map,
@@ -225,6 +249,10 @@ def _serialize_reconstructed_action(
         raise ValidationError(f"Cannot merge-export LMT action '{reconstructed_action.action_name}': {messages}")
 
     action_frame_count = resolve_action_frame_count(reconstructed_action)
+    if not any(track.keyframes or track.tail_frame is not None for track in reconstructed_action.tracks):
+        # Static values give Blender no clip length (7,230 shipped clips are
+        # all-static, many longer than one frame); keep the source length.
+        action_frame_count = int(source_action.header.frame_count)
     translation, rotation_lerp = _resolved_action_header_vectors(
         reconstructed_action,
         source_action,
@@ -293,6 +321,7 @@ def _serialize_reconstructed_action(
         null3=tuple(int(value) for value in source_action.header.null3),
         timl_source_offset=int(source_action.header.timl_offset),
         tracks=tuple(serialized_tracks),
+        source_fcurve_offset=int(source_action.header.fcurve_offset),
     )
 
 
@@ -376,28 +405,14 @@ def _coerce_header_int(value, default: int) -> int:
         return int(default)
 
 
-def _serialized_action_size(action: _SerializedAction) -> int:
-    current_offset = ACTION_STRUCT.size + (TRACK_STRUCT.size * len(action.tracks))
-    current_offset = _align(current_offset, 4)
-    for track in action.tracks:
-        if track.raw_buffer:
-            current_offset += len(track.raw_buffer)
-            current_offset = _align(current_offset, 4)
-        if track.lerp_bytes:
-            current_offset += len(track.lerp_bytes)
-            current_offset = _align(current_offset, 4)
-    return current_offset
+def _layout_track_data(action: _SerializedAction) -> tuple[list[int], list[int], list[tuple[int, bytes]], int]:
+    """Place one action's track buffers and lerp bases after its track table.
 
-
-def _serialize_action_bytes(
-    action_offset: int,
-    action: _SerializedAction,
-    *,
-    timl_offset: int,
-) -> bytes:
-    track_table_offset = action_offset + ACTION_STRUCT.size if action.tracks else 0
-    current_buffer_offset = action_offset + ACTION_STRUCT.size + (TRACK_STRUCT.size * len(action.tracks))
-    current_buffer_offset = _align(current_buffer_offset, 4)
+    Offsets are relative to the action header, which is always 16-byte aligned.
+    Buffers keep 4-byte alignment like shipped files; lerp bases are 16-byte
+    aligned, as they are in every shipped LMT.
+    """
+    cursor = _align(ACTION_STRUCT.size + (TRACK_STRUCT.size * len(action.tracks)), 4)
     chunk_records: list[dict[str, object]] = []
     fallback_order = 0
     for track_index, track in enumerate(action.tracks):
@@ -432,38 +447,64 @@ def _serialize_action_bytes(
         )
     )
 
-    track_buffer_offsets = [0] * len(action.tracks)
-    track_lerp_offsets = [0] * len(action.tracks)
-    buffer_chunks: list[bytes] = []
+    buffer_offsets = [0] * len(action.tracks)
+    lerp_offsets = [0] * len(action.tracks)
+    chunks: list[tuple[int, bytes]] = []
     for item in chunk_records:
         data_chunk = bytes(item["data"])
-        offset = current_buffer_offset
-        if item["kind"] == "raw":
-            track_buffer_offsets[int(item["track_index"])] = offset
+        if item["kind"] == "lerp":
+            cursor = _align(cursor, LERP_BASIS_ALIGNMENT)
+            lerp_offsets[int(item["track_index"])] = cursor
         else:
-            track_lerp_offsets[int(item["track_index"])] = offset
-        buffer_chunks.append(data_chunk)
-        current_buffer_offset += len(data_chunk)
-        current_buffer_offset = _align(current_buffer_offset, 4)
+            buffer_offsets[int(item["track_index"])] = cursor
+        chunks.append((cursor, data_chunk))
+        cursor = _align(cursor + len(data_chunk), 4)
+    return buffer_offsets, lerp_offsets, chunks, cursor
 
-    track_headers: list[bytes] = []
-    for track_index, track in enumerate(action.tracks):
-        track_headers.append(
-            TRACK_STRUCT.pack(
-                int(track.buffer_type),
-                int(track.usage),
-                int(track.joint_type),
-                int(track.unknown_tag),
-                int(track.bone_id),
-                float(track.weight),
-                len(track.raw_buffer),
-                int(track_buffer_offsets[track_index]),
-                *track.basis_xyzw,
-                int(track_lerp_offsets[track_index]),
-            )
-        )
 
+def _serialized_action_size(action: _SerializedAction, *, owns_track_table: bool = True) -> int:
+    if not owns_track_table:
+        return ACTION_STRUCT.size
+    return _layout_track_data(action)[3]
+
+
+def _serialize_action_bytes(
+    action_offset: int,
+    action: _SerializedAction,
+    *,
+    timl_offset: int,
+    flags2: int | None = None,
+    shared_track_table_offset: int = 0,
+) -> bytes:
+    """Serialize one action; with a shared table, only its header is written."""
+    resolved_flags2 = int(action.flags2 if flags2 is None else flags2)
     data = bytearray()
+    if shared_track_table_offset:
+        track_table_offset = int(shared_track_table_offset)
+        track_headers: list[bytes] = []
+        chunks: list[tuple[int, bytes]] = []
+    else:
+        track_table_offset = action_offset + ACTION_STRUCT.size if action.tracks else 0
+        buffer_offsets, lerp_offsets, chunks, _end = _layout_track_data(action)
+        track_headers = []
+        for track_index, track in enumerate(action.tracks):
+            buffer_offset = action_offset + buffer_offsets[track_index] if track.raw_buffer else 0
+            lerp_offset = action_offset + lerp_offsets[track_index] if track.lerp_bytes else 0
+            track_headers.append(
+                TRACK_STRUCT.pack(
+                    int(track.buffer_type),
+                    int(track.usage),
+                    int(track.joint_type),
+                    int(track.unknown_tag),
+                    int(track.bone_id),
+                    float(track.weight),
+                    len(track.raw_buffer),
+                    int(buffer_offset),
+                    *track.basis_xyzw,
+                    int(lerp_offset),
+                )
+            )
+
     data.extend(
         ACTION_STRUCT.pack(
             int(track_table_offset),
@@ -475,18 +516,52 @@ def _serialize_action_bytes(
             *tuple(float(value) for value in action.rotation_lerp),
             int(action.flags),
             bytes(action.null2),
-            int(action.flags2),
+            resolved_flags2,
             *tuple(int(value) for value in action.null3),
             int(timl_offset),
         )
     )
     for packed_track in track_headers:
         data.extend(packed_track)
-    _pad_to(data, 4)
-    for chunk in buffer_chunks:
+    for relative_offset, chunk in chunks:
+        if len(data) < relative_offset:
+            data.extend(b"\x00" * (relative_offset - len(data)))
         data.extend(chunk)
-        _pad_to(data, 4)
+    _pad_to(data, 4)
     return bytes(data)
+
+
+_GAME_LOAD_RULE_CODES = frozenset({"lmt.loader_flags", "lmt.key_terminator"})
+
+
+def game_load_rule_errors(lmt) -> list[str]:
+    """Messages for layout errors that make the game mis-load or crash on a file."""
+    from .validation import validate_lmt
+
+    return [d.message for d in validate_lmt(lmt).diagnostics if d.code in _GAME_LOAD_RULE_CODES]
+
+
+def _source_is_unchanged(source_bytes: bytes, action_records_by_id: dict[int, _SerializedAction], entry_count: int) -> bool:
+    """True when every written action is exactly the action stored in source_bytes.
+
+    A source that itself breaks the game's load rules (for example a file an
+    older exporter wrote) is never handed back as-is.
+    """
+    try:
+        parsed = read_lmt_bytes(source_bytes, source_name="unchanged-source check")
+    except Exception:
+        return False
+    if int(parsed.header.entry_count) != int(entry_count):
+        return False
+    if game_load_rule_errors(parsed):
+        return False
+    parsed_by_id = {int(action.id): action for action in parsed.actions}
+    if set(parsed_by_id) != set(action_records_by_id):
+        return False
+    return all(
+        action_records_by_id[action_id] == _serialize_source_action(parsed_action)
+        for action_id, parsed_action in parsed_by_id.items()
+    )
 
 
 def _rebase_timl_payload(payload, *, source_offset: int, target_offset: int) -> bytes:
@@ -670,6 +745,30 @@ def write_multi_merged_lmt_bytes(
     if len(resolved_header_unknown) != 8:
         raise ValidationError("LMT header unknown bytes must be exactly 8 bytes long.")
 
+    if (
+        not normalized_deleted_action_ids
+        and not normalized_added_action_headers_by_id
+        and not replacement_timl_payloads
+        and not int(_first_action_offset)
+        and resolved_version == int(source_lmt.header.version)
+        and resolved_header_unknown == bytes(source_lmt.header.unknown)
+        and _source_is_unchanged(source_bytes, action_records_by_id, resolved_target_entry_count)
+    ):
+        # Nothing changed: hand back the shipped file instead of a relayout.
+        return bytes(source_bytes)
+
+    # Keep a track table shared where the source shared it and both entries
+    # still hold identical tracks; the later entry then points at the table.
+    shared_table_owner: dict[int, int] = {}
+    table_owner_by_key: dict[tuple[int, tuple[_SerializedTrack, ...]], int] = {}
+    for entry_id in range(resolved_target_entry_count):
+        action = action_records_by_id.get(entry_id)
+        if action is None or not action.tracks or not int(action.source_fcurve_offset):
+            continue
+        owner = table_owner_by_key.setdefault((int(action.source_fcurve_offset), action.tracks), entry_id)
+        if owner != entry_id:
+            shared_table_owner[entry_id] = owner
+
     header_size = HEADER_STRUCT.size + (ENTRY_OFFSET_STRUCT.size * resolved_target_entry_count)
     entry_offsets = [0] * resolved_target_entry_count
     cursor = max(_align(header_size, 16), int(_first_action_offset))
@@ -679,7 +778,7 @@ def write_multi_merged_lmt_bytes(
             continue
         cursor = _align(cursor, 16)
         entry_offsets[entry_id] = cursor
-        cursor += _serialized_action_size(action)
+        cursor += _serialized_action_size(action, owns_track_table=entry_id not in shared_table_owner)
 
     timl_payload_order: list[int] = []
     for entry_id in range(resolved_target_entry_count):
@@ -717,6 +816,7 @@ def write_multi_merged_lmt_bytes(
         data.extend(ENTRY_OFFSET_STRUCT.pack(int(entry_offset)))
     _pad_to(data, 16)
 
+    resolved_timl_offsets: set[int] = set()
     for entry_id in range(resolved_target_entry_count):
         if entry_offsets[entry_id] == 0:
             continue
@@ -724,11 +824,27 @@ def write_multi_merged_lmt_bytes(
         if len(data) < action_offset:
             data.extend(b"\x00" * (action_offset - len(data)))
         action = action_records_by_id[entry_id]
+        timl_offset = timl_offsets.get(int(action.timl_source_offset), 0)
+        owner_id = shared_table_owner.get(entry_id)
+        flags2 = int(action.flags2) & ~FLAGS2_LAYOUT_BITS & 0xFF
+        if owner_id is not None:
+            flags2 |= FLAGS2_TRACK_TABLE_RELOCATED
+        elif not action.tracks:
+            # The loader relocates nothing for an empty table; keep the source bit.
+            flags2 |= int(action.flags2) & FLAGS2_TRACK_TABLE_RELOCATED
+        if timl_offset:
+            if timl_offset in resolved_timl_offsets:
+                flags2 |= FLAGS2_TIML_RELOCATED
+            resolved_timl_offsets.add(timl_offset)
         data.extend(
             _serialize_action_bytes(
                 action_offset,
                 action,
-                timl_offset=timl_offsets.get(int(action.timl_source_offset), 0),
+                timl_offset=timl_offset,
+                flags2=flags2,
+                shared_track_table_offset=(
+                    entry_offsets[owner_id] + ACTION_STRUCT.size if owner_id is not None else 0
+                ),
             )
         )
 
@@ -747,6 +863,13 @@ def write_multi_merged_lmt_bytes(
         if payload_index + 1 < len(timl_payload_order):
             _pad_to(data, 16)
 
+    problems = game_load_rule_errors(read_lmt_bytes(bytes(data), source_name="merged export readback"))
+    if problems:
+        raise ValidationError(
+            f"Refusing to write an LMT the game cannot load ({len(problems)} problem(s)). {problems[0]} "
+            "If this session was inspected from a file written by an older exporter, "
+            "re-import from the original game .lmt instead."
+        )
     return bytes(data)
 
 

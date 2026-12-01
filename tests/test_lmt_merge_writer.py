@@ -8,6 +8,7 @@ from core.formats.lmt.decoder import decode_action_tracks
 from core.formats.lmt.export_context import extract_raw_timl_payload_layouts
 from core.formats.lmt.merge_writer import write_merged_lmt_bytes
 from core.formats.lmt.merge_writer import write_multi_merged_lmt_bytes
+from core.formats.lmt.quantized import pack_quantized_fields
 from core.formats.lmt.reader import read_lmt_bytes
 from core.formats.lmt.reconstructed import LmtReconstructedAction
 from core.formats.lmt.reconstructed import LmtReconstructedKeyframe
@@ -124,8 +125,11 @@ def _build_source_container_with_lerp_before_raw_tracks() -> bytes:
         2.0, 2.0, 2.0, 2.0,
         1.0, 1.0, 1.0, 1.0,
     )
-    raw0 = bytes(range(84))
-    raw1 = bytes(reversed(range(84)))
+    # Filler keys ending in a real terminator record (frame delta 0), as the
+    # game requires of every key stream.
+    terminator = pack_quantized_fields([(0, 14), (0, 14), (0, 4)], unit_bytes=4)
+    raw0 = bytes(range(80)) + terminator
+    raw1 = bytes(reversed(range(80))) + terminator
     lerp0_offset = chunk_base
     lerp1_offset = lerp0_offset + len(lerp0)
     raw0_offset = lerp1_offset + len(lerp1)

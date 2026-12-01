@@ -257,6 +257,16 @@ class MHWANIMTOOLS_OT_inspect_lmt(bpy.types.Operator, ImportHelper):
             add_diagnostic(scene_props, "WARNING", "validation", f"LMT validation reported {report.warning_count} warning(s).")
         if report.error_count:
             add_diagnostic(scene_props, "ERROR", "validation", f"LMT validation reported {report.error_count} error(s).")
+        load_problems = [d for d in report.diagnostics if d.code in {"lmt.loader_flags", "lmt.key_terminator"}]
+        if load_problems:
+            add_diagnostic(
+                scene_props,
+                "ERROR",
+                "validation",
+                f"The game cannot load this file correctly ({len(load_problems)} problem(s), e.g. "
+                f"{load_problems[0].message}) It was likely written by an older exporter: "
+                "re-import from the original game .lmt rather than editing this one.",
+            )
         for action_summary in action_summaries:
             if action_summary["timl_parse_error"]:
                 add_diagnostic(
