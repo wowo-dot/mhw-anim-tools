@@ -10,6 +10,13 @@ from pathlib import Path
 import bpy
 
 
+def action_fcurves(action):
+    """F-Curves of an action's slot; Blender 5 removed Action.fcurves."""
+    from mhw_anim_tools.blender_adapter.fcurves import action_fcurves as _action_fcurves
+
+    return _action_fcurves(action)
+
+
 UINT64_STRUCT = struct.Struct("<Q")
 
 
@@ -287,7 +294,7 @@ def main():
         selected_index = int(scene_props.selected_entry_index)
         sibling_mismatches = []
         for action_index, (source_action, output_action) in enumerate(zip(source_lmt.actions, output_lmt.actions)):
-            if action_index == selected_index:
+            if int(source_action.id) == selected_index:
                 continue
             if _sibling_header_signature(source_action) != _sibling_header_signature(output_action):
                 sibling_mismatches.append(f"Header signature mismatch for sibling action index {action_index}.")
@@ -329,13 +336,13 @@ def main():
             "source_timl_sharing_groups": _timl_sharing_groups(source_lmt),
             "output_timl_sharing_groups": _timl_sharing_groups(output_lmt),
             "timl_payloads_match": source_timl_payloads == output_timl_payloads,
-            "selected_output_track_count": len(output_lmt.actions[selected_index].tracks),
+            "selected_output_track_count": len(next(a for a in output_lmt.actions if int(a.id) == selected_index).tracks),
             "sibling_mismatch_count": len(sibling_mismatches),
             "sibling_mismatches": sibling_mismatches[:20],
             "written_file": str(output_path),
             "written_size": output_path.stat().st_size,
             "roundtrip_action_name": roundtrip_action.name if roundtrip_action is not None else "",
-            "roundtrip_fcurve_count": len(roundtrip_action.fcurves) if roundtrip_action is not None else 0,
+            "roundtrip_fcurve_count": len(action_fcurves(roundtrip_action)) if roundtrip_action is not None else 0,
         }
         print(json.dumps(payload, indent=2))
 
@@ -359,7 +366,7 @@ def main():
             raise SystemExit(f"Merged export changed {len(sibling_mismatches)} sibling action sample(s).")
         if "FINISHED" not in inspect_roundtrip or "FINISHED" not in import_roundtrip:
             raise SystemExit("Re-importing the merged output did not finish successfully.")
-        if roundtrip_action is None or not roundtrip_action.fcurves:
+        if roundtrip_action is None or not action_fcurves(roundtrip_action):
             raise SystemExit("Merged output did not re-import into a usable Blender Action.")
     finally:
         addon.unregister()

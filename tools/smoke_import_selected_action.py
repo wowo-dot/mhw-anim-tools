@@ -8,6 +8,19 @@ from pathlib import Path
 import bpy
 
 
+def action_fcurves(action):
+    """F-Curves of an action's slot; Blender 5 removed Action.fcurves."""
+    from mhw_anim_tools.blender_adapter.fcurves import action_fcurves as _action_fcurves
+
+    return _action_fcurves(action)
+
+
+def action_channelbag(action):
+    from mhw_anim_tools.blender_adapter.fcurves import action_channelbag as _action_channelbag
+
+    return _action_channelbag(action)
+
+
 def _parse_cli_args() -> dict[str, str]:
     if "--" not in sys.argv:
         return {}
@@ -163,8 +176,8 @@ def main():
         import_result = bpy.ops.mhw_anim_tools.import_selected_lmt_action("EXEC_DEFAULT")
 
         action = target_armature.animation_data.action if target_armature.animation_data else None
-        action_groups = sorted(group.name for group in action.groups) if action else []
-        fcurve_paths = sorted({fcurve.data_path for fcurve in action.fcurves}) if action else []
+        action_groups = sorted(group.name for group in action_channelbag(action).groups) if action else []
+        fcurve_paths = sorted({fcurve.data_path for fcurve in action_fcurves(action)}) if action else []
 
         payload = {
             "inspect_result": _operator_status(inspect_result),
@@ -176,7 +189,7 @@ def main():
             "selected_entry_index": scene_props.selected_entry_index,
             "target_armature": target_armature.name,
             "imported_action": action.name if action else "",
-            "fcurve_count": len(action.fcurves) if action else 0,
+            "fcurve_count": len(action_fcurves(action)) if action else 0,
             "action_groups": action_groups,
             "fcurve_paths": fcurve_paths,
             "frame_start": int(bpy.context.scene.frame_start),
@@ -199,7 +212,7 @@ def main():
             raise SystemExit("Import operator did not finish successfully.")
         if action is None:
             raise SystemExit("No Blender Action was assigned to the smoke armature.")
-        if not action.fcurves:
+        if not action_fcurves(action):
             raise SystemExit("Imported action contains no fcurves.")
     finally:
         addon.unregister()

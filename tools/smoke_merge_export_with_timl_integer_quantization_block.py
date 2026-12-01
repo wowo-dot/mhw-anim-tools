@@ -9,6 +9,13 @@ from pathlib import Path
 import bpy
 
 
+def action_fcurves(action):
+    """F-Curves of an action's slot; Blender 5 removed Action.fcurves."""
+    from mhw_anim_tools.blender_adapter.fcurves import action_fcurves as _action_fcurves
+
+    return _action_fcurves(action)
+
+
 INTEGER_TIML_DATA_TYPES = {0, 1, 4}
 
 
@@ -131,7 +138,7 @@ def _binding_map_by_identity(controller) -> dict[tuple[int, int], dict[str, obje
 
 def _first_matching_fcurve(action, *, property_name: str, array_index: int):
     target_path = f'["{property_name}"]'
-    for fcurve in action.fcurves:
+    for fcurve in action_fcurves(action):
         if fcurve.data_path == target_path and int(fcurve.array_index) == int(array_index):
             return fcurve
     return None

@@ -358,7 +358,7 @@ def main():
 
         sampled_result = sample_action_for_lmt_export(action, target_armature)
         lmt = read_lmt_file(lmt_path)
-        source_action = lmt.actions[scene_props.selected_entry_index]
+        source_action = next(a for a in lmt.actions if int(a.id) == int(scene_props.selected_entry_index))
         decoded_action = decode_action_tracks(source_action, strict=False)
         raw_quaternion_source_identities = identify_raw_sensitive_quaternion_identities(decoded_action)
         source_track_metadata = _track_metadata_map(source_action)

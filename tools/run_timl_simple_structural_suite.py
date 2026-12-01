@@ -55,28 +55,40 @@ def _candidate_mod3_paths(example: dict[str, object]) -> list[str]:
 
 
 def _resolve_entry_index(example: dict[str, object]) -> int:
-    selected = int(example.get("selected_entry_index", -1) or -1)
-    if selected >= 0:
-        return selected
-    entry_indices = [int(value) for value in example.get("entry_indices", ()) if int(value) >= 0]
-    if entry_indices:
-        return entry_indices[0]
+    """Return the session row to select for this example.
+
+    Session rows are LMT slots, holes included, so the row is the action id.
+    Scan summaries record ``entry_indices`` as positions in the parsed action
+    list; translate those through the file instead of using them as rows.
+    """
+    action_id = example.get("selected_action_id")
+    if action_id is not None and int(action_id) >= 0:
+        return int(action_id)
 
     lmt_path = Path(str(example.get("path", "") or ""))
     if not lmt_path.is_file():
         return -1
-    action_ids = [int(value) for value in example.get("action_ids", ())] or [-1]
-    payload_offset = int(example.get("payload_offset", 0) or 0)
     lmt = read_lmt_file(lmt_path)
-    target_action_id = int(action_ids[0])
-    for entry_index, action in enumerate(lmt.actions):
-        if int(action.id) != target_action_id:
+    payload_offset = int(example.get("payload_offset", 0) or 0)
+
+    positions = [int(value) for value in example.get("entry_indices", ()) if int(value) >= 0]
+    selected = example.get("selected_entry_index")
+    if selected is not None and int(selected) >= 0:
+        positions = [int(selected)]
+    for position in positions[:1]:
+        if position < len(lmt.actions):
+            action = lmt.actions[position]
+            if payload_offset <= 0 or int(action.header.timl_offset) == payload_offset:
+                return int(action.id)
+
+    action_ids = [int(value) for value in example.get("action_ids", ())]
+    for action in lmt.actions:
+        if action_ids and int(action.id) != action_ids[0]:
             continue
         if payload_offset > 0 and int(action.header.timl_offset) != payload_offset:
             continue
-        return int(entry_index)
+        return int(action.id)
     return -1
-
 
 def _select_examples(raw_examples: list[dict[str, object]], *, limit: int | None, unique_lmt: bool) -> list[dict[str, object]]:
     filtered: list[dict[str, object]] = []
