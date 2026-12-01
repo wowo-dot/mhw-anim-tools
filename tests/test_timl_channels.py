@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import unittest
+from core.formats.timl.semantics import hash_type
+
+# A TIML type the game registers (check value 0).
+REGISTERED_TYPE_HASH = hash_type("nTimelineParam::nWwiseTimeline::EventGroup00")
 
 from core.formats.timl.channels import build_timl_transform_samples
 from core.formats.timl.reader import read_timl_bytes
@@ -18,7 +22,7 @@ class TimlChannelTests(unittest.TestCase):
         transform = transforms[0]
         self.assertEqual(transform.type_index, 0)
         self.assertEqual(transform.transform_index, 0)
-        self.assertEqual(transform.timeline_parameter_hash, 0x00112233)
+        self.assertEqual(transform.timeline_parameter_hash, REGISTERED_TYPE_HASH)
         self.assertEqual(transform.datatype_hash, 0x44556677)
         self.assertEqual(transform.data_type_name, "float")
         self.assertEqual(transform.value_kind, "float")

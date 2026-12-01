@@ -5,6 +5,7 @@ import unittest
 
 from core.formats.lmt.reader import read_lmt_bytes
 from core.formats.lmt.validation import validate_lmt
+from core.formats.lmt.writer import GAME_HEADER_TAG
 
 
 HEADER_STRUCT = struct.Struct("<4shh8s")
@@ -13,7 +14,7 @@ TRACK_STRUCT = struct.Struct("<BBBBifiq4fq")
 
 
 def build_minimal_lmt() -> bytes:
-    header = HEADER_STRUCT.pack(b"LMT\x00", 95, 1, b"\x00" * 8)
+    header = HEADER_STRUCT.pack(b"LMT\x00", 95, 1, GAME_HEADER_TAG)
     entry_offsets = struct.pack("<Q", 32)
     header_padding = b"\x00" * 8
     action = ACTION_STRUCT.pack(

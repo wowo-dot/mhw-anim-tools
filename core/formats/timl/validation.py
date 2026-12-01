@@ -5,6 +5,26 @@ from __future__ import annotations
 from ...diagnostics.reports import Report
 from .model import EXPECTED_LAYOUT_SIGNATURE
 from .model import TimlFile
+from .semantics import format_timeline_parameter_label
+from .semantics import timl_type_check_value
+
+
+def type_check_problem(type_hash: int, check_value: int) -> tuple[str, str] | None:
+    """(code, message) when the game would refuse a TIML type record, else None."""
+    expected = timl_type_check_value(type_hash)
+    label = format_timeline_parameter_label(int(type_hash))
+    if expected is None:
+        return (
+            "timl.type_unregistered",
+            f"TIML type {label} is not a type the game registers; the game refuses to load a file containing it.",
+        )
+    if int(check_value) != expected:
+        return (
+            "timl.type_check_value",
+            f"TIML type {label} has check value {int(check_value)} but the game requires {expected}; "
+            "it refuses to load the file otherwise.",
+        )
+    return None
 
 
 def _validate_entry_offsets(report: Report, timl: TimlFile) -> None:
@@ -28,6 +48,9 @@ def _validate_transform(report: Report, timl: TimlFile, *, entry_id: int, type_i
 
 
 def _validate_type(report: Report, timl: TimlFile, *, entry_id: int, type_index: int, type_entry) -> None:
+    problem = type_check_problem(type_entry.timeline_parameter_hash, type_entry.reserved)
+    if problem is not None:
+        report.add_error(problem[0], f"Data entry {entry_id} type {type_index}: {problem[1]}")
     if len(type_entry.transforms) != type_entry.transform_count:
         report.add_error(
             "timl.transform_count",

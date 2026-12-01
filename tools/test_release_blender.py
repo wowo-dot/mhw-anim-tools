@@ -24,6 +24,7 @@ assert Path(addon.__file__).resolve()==out/'mhw_anim_tools/__init__.py'
 addon.register()
 from mhw_anim_tools.core.formats.lmt.model import LmtHeader,LmtFile,LmtActionHeader,LmtAction,LmtTrackHeader,LmtTrack
 from mhw_anim_tools.core.formats.lmt.merge_writer import write_multi_merged_lmt_bytes
+from mhw_anim_tools.core.formats.lmt.writer import GAME_HEADER_TAG
 
 data=bpy.data.armatures.new('UI test')
 rig=bpy.data.objects.new('UI test',data)
@@ -36,7 +37,7 @@ bone.head,bone.tail=(0,0,0),(0,1,0)
 bpy.ops.object.mode_set(mode='OBJECT')
 track=LmtTrack(LmtTrackHeader(1,1,0,205,0,1.,0,0,(1.,2.,3.,0.),0),b'')
 header=LmtActionHeader(0,0,1,1,-1,(0,0,0),(0.,0.,0.,0.),(0.,0.,0.,1.),0,bytes(2),0,(0,0,0,0,0),0)
-lmt=LmtFile('test',1024,LmtHeader(b'LMT\0',95,1,bytes(8)),(32,),(LmtAction(header,(track,)),))
+lmt=LmtFile('test',1024,LmtHeader(b'LMT\0',95,1,GAME_HEADER_TAG),(32,),(LmtAction(header,(track,)),))
 source=out/'ui_test.lmt'
 source.write_bytes(write_multi_merged_lmt_bytes(lmt,b'',{}))
 props=bpy.context.scene.mhw_anim_tools

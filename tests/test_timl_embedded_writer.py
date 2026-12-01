@@ -379,3 +379,53 @@ class TimlEmbeddedWriterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimlTypeCheckValueTests(unittest.TestCase):
+    """The game refuses a file unless each TIML type carries its check value."""
+
+    def test_verified_check_values(self):
+        from core.formats.timl.semantics import hash_type, timl_type_check_value
+
+        self.assertEqual(timl_type_check_value(hash_type("nTimelineParam::PlMotionInput")), 9)
+        self.assertEqual(timl_type_check_value(hash_type("nTimelineParam::PlMotionCommon")), 11)
+        self.assertEqual(timl_type_check_value(hash_type("nTimelineParam::nWwiseTimeline::EventGroup00")), 0)
+        self.assertIsNone(timl_type_check_value(0x0BADF00D))
+
+    def test_validation_reports_wrong_or_unregistered_types(self):
+        from core.formats.timl.semantics import hash_type
+        from core.formats.timl.validation import type_check_problem
+
+        player_input = hash_type("nTimelineParam::PlMotionInput")
+        self.assertIsNone(type_check_problem(player_input, 9))
+        self.assertEqual(type_check_problem(player_input, 0)[0], "timl.type_check_value")
+        self.assertEqual(type_check_problem(0x0BADF00D, 0)[0], "timl.type_unregistered")
+
+    def test_rebuilt_type_records_carry_the_check_value(self):
+        from core.formats.timl.semantics import hash_type
+
+        import struct
+
+        player_input = hash_type("nTimelineParam::PlMotionInput")
+        source = bytearray(_build_color_timl_bytes())
+        parsed = read_timl_bytes(bytes(source), source_name="color.timl")
+        # Make the source type a PlMotionInput record that still has the wrong (0) check value.
+        struct.pack_into("<I", source, parsed.data_entries[0].type_table_offset + 16, player_input)
+        timl = read_timl_bytes(bytes(source), source_name="color.timl")
+        self.assertEqual(timl.data_entries[0].types[0].reserved, 0)
+        sampled_transform = _Transform(
+            type_index=0,
+            transform_index=0,
+            timeline_parameter_hash=player_input,
+            datatype_hash=0xDEAD,
+            data_type=3,
+            data_type_name="color_rgba8",
+            component_labels=("r", "g", "b", "a"),
+            keyframes=(_Keyframe(frame=8.0, value=(16.0, 32.0, 64.0, 255.0), interpolation="LINEAR"),),
+        )
+        payload, _rebase_offsets = build_embedded_timl_data_payload(
+            timl.data_entries[0], (sampled_transform,), base_offset=48,
+        )
+        rebuilt = read_timl_data_bytes((b"\x00" * 48) + payload, data_offset=48, source_name="rebuilt#timl", entry_id=0)
+        self.assertEqual(rebuilt.types[0].timeline_parameter_hash, hash_type("nTimelineParam::PlMotionInput"))
+        self.assertEqual(rebuilt.types[0].reserved, 9)

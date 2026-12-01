@@ -265,7 +265,7 @@ def main():
             raise SystemExit("No Blender Action was assigned before writer smoke.")
 
         source_lmt = read_lmt_file(lmt_path)
-        source_action = source_lmt.actions[scene_props.selected_entry_index]
+        source_action = next(a for a in source_lmt.actions if int(a.id) == int(scene_props.selected_entry_index))
         decoded_source_action = decode_action_tracks(source_action, strict=False)
         sampled = sample_action_for_lmt_export(action, target_armature)
         raw_quaternion_source_identities = identify_raw_sensitive_quaternion_identities(decoded_source_action)

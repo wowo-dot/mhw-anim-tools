@@ -14,6 +14,7 @@ sys.path[:0] = [str(ROOT), str(ROOT/'tests')]
 from pose_test_support import action, static, animated
 from core.formats.lmt.model import LmtFile, LmtHeader
 from core.formats.lmt.merge_writer import write_multi_merged_lmt_bytes
+from core.formats.lmt.writer import GAME_HEADER_TAG
 from core.formats.lmt.source_bank import LmtSourceBankCache
 from core.formats.lmt.source_slots import export_source_slots
 from blender_adapter.pose_helpers import create_evaluated_helper, load_helper_source, dispose_evaluated_helper
@@ -53,7 +54,7 @@ tracks = [static(0,0,(1.,0.,0.,0.)), animated(7), static(0,1), animated(4), anim
           static(-1,3,(.6,.8,0.,0.)), static(-1,3,(.6,.8,0.,0.)),
           static(-1,4), animated(3,-1,4), static(-1,5), static(99,1)]
 source_action = action(tracks)
-source = LmtFile('synthetic', 100000, LmtHeader(b'LMT\0',95,1,bytes(8)), (32,), (source_action,))
+source = LmtFile('synthetic', 100000, LmtHeader(b'LMT\0',95,1,GAME_HEADER_TAG), (32,), (source_action,))
 raw = write_multi_merged_lmt_bytes(source,b'',{})
 path = OUT/'synthetic.lmt'
 path.write_bytes(raw)

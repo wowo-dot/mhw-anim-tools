@@ -224,7 +224,7 @@ class LmtWriterTests(unittest.TestCase):
         self.assertAlmostEqual(track.keyframes[0].value[2], 0.0, delta=1e-4)
         self.assertAlmostEqual(track.keyframes[0].value[3], 0.0, delta=1e-4)
 
-    def test_write_q14_rejects_delta_over_255(self):
+    def test_write_q14_splits_gaps_over_255_without_changing_playback(self):
         source = LmtReconstructedAction(
             action_name="HugeQuaternionDelta",
             frame_start=0,
@@ -241,8 +241,24 @@ class LmtWriterTests(unittest.TestCase):
             ),
         )
 
-        with self.assertRaisesRegex(ValidationError, "exceeds the 255-frame limit"):
-            write_lmt_bytes(source)
+        from core.formats.lmt.pose_evaluation import compile_pose_curve
+
+        written = read_lmt_bytes(write_lmt_bytes(source))
+        track = written.actions[0].tracks[0]
+        self.assertEqual(track.header.buffer_type, 6)
+        curve = compile_pose_curve(track)
+        # 8-bit deltas: 0 -> 255 -> 300, terminating on the last frame.
+        self.assertEqual(curve.frames, (0, 255, 300))
+        self.assertEqual(written.actions[0].header.frame_count, 301)
+        # The inserted key lies on the original segment, so playback matches.
+        start, end = (1.0, 0.0, 0.0, 0.0), (0.9238795, 0.3826834, 0.0, 0.0)
+        for frame in (100, 255, 280):
+            factor = frame / 300.0
+            raw = tuple(a + (b - a) * factor for a, b in zip(start, end))
+            norm = sum(x * x for x in raw) ** 0.5
+            expected = tuple(x / norm for x in raw)
+            for actual, want in zip(curve.sample(frame), expected):
+                self.assertAlmostEqual(actual, want, delta=1e-3)
 
     def test_write_rejects_duplicate_track_identity(self):
         source = LmtReconstructedAction(

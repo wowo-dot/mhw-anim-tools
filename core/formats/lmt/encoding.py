@@ -40,21 +40,71 @@ QUATERNION_LERP_SPECS = {
 }
 
 
-def prepare_track_keyframes(track, terminal_frame: int):
+def _split_long_gaps(keyframes, max_delta: int, *, quaternion: bool):
+    """Insert keys so no gap exceeds max_delta, without changing playback.
+
+    The game interpolates linearly between keys (quaternions: shortest
+    hemisphere, then normalize), so keys placed on that line reproduce the
+    original segment exactly.
+    """
+    split = [keyframes[0]]
+    for (start_frame, start_value), (end_frame, end_value) in zip(keyframes, keyframes[1:]):
+        target = end_value
+        if quaternion and sum(a * b for a, b in zip(start_value, end_value)) < 0:
+            target = tuple(-component for component in end_value)
+        frame = start_frame
+        while end_frame - frame > max_delta:
+            frame += max_delta
+            factor = (frame - start_frame) / (end_frame - start_frame)
+            split.append((frame, tuple(a + (b - a) * factor for a, b in zip(start_value, target))))
+        split.append((end_frame, end_value))
+    return split
+
+
+def prepare_track_keyframes(track, terminal_frame: int, *, max_delta: int | None = None):
+    """Return (frame, value, delta) records in the layout the game samples.
+
+    The native sampler walks records until the first zero delta, and every
+    shipped animated track (6,044,627 checked) starts at frame 0 and ends with
+    exactly one zero-delta record at frame ``frame_count - 1``. A missing
+    terminator makes the game read past the buffer. ``terminal_frame`` is the
+    action's frame count. With ``max_delta`` (the codec's delta field limit),
+    longer gaps are split by keys on the interpolated line.
+    """
     keyframes = [(int(key.frame), tuple(float(component) for component in key.value)) for key in track.keyframes]
     if not keyframes:
         return []
     if keyframes[0][0] > 0:
         keyframes.insert(0, (0, tuple(float(component) for component in track.basis_value)))
 
-    prepared = []
-    for index, (frame, value) in enumerate(keyframes):
-        next_frame = keyframes[index + 1][0] if index + 1 < len(keyframes) else int(terminal_frame)
-        if next_frame < frame:
+    for index in range(len(keyframes) - 1):
+        if keyframes[index + 1][0] <= keyframes[index][0]:
             raise ValidationError(
                 f"Track keyframes are not strictly increasing for bone_id={track.bone_id}, usage={track.usage}."
             )
-        prepared.append((frame, value, int(next_frame - frame)))
+    last_frame = max(int(terminal_frame) - 1, 0)
+    if keyframes[-1][0] > last_frame:
+        raise ValidationError(
+            f"Track key at frame {keyframes[-1][0]} lies past the action's last frame {last_frame} "
+            f"(bone_id={track.bone_id}, usage={track.usage})."
+        )
+    if keyframes[-1][0] < last_frame:
+        # The game holds the last value after the terminator; shipped files
+        # always spell that hold out as a final key on the last frame.
+        keyframes.append((last_frame, keyframes[-1][1]))
+    if max_delta is not None and int(max_delta) > 0:
+        from .semantics import get_usage_semantics
+
+        keyframes = _split_long_gaps(
+            keyframes,
+            int(max_delta),
+            quaternion=bool(get_usage_semantics(int(track.usage)).is_quaternion),
+        )
+
+    prepared = []
+    for index, (frame, value) in enumerate(keyframes):
+        delta = keyframes[index + 1][0] - frame if index + 1 < len(keyframes) else 0
+        prepared.append((frame, value, int(delta)))
     return prepared
 
 

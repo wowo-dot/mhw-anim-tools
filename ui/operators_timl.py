@@ -30,7 +30,9 @@ from ..blender_adapter.timl_authoring import sync_timl_binding_meta_props_from_b
 from ..blender_adapter.timl_authoring import timl_binding_identity
 from ..blender_adapter.timl_authoring import timl_binding_source_identity
 from ..blender_adapter.timl_authoring import timl_header_state_from_controller
+from ..blender_adapter.fcurves import action_fcurves
 from ..blender_adapter.fcurves import create_action_fcurves
+from ..blender_adapter.fcurves import new_action_fcurve
 from ..blender_adapter.fcurves import bind_action_slot
 from ..blender_adapter.fcurves import create_scalar_action_fcurve
 from ..blender_adapter.timl_metadata import TIML_BINDINGS_KEY
@@ -809,7 +811,7 @@ def _select_controller_curves_by_property_names(controller, property_names):
     if not property_name_set:
         return 0
     match_count = 0
-    for fcurve in getattr(action, "fcurves", ()):
+    for fcurve in action_fcurves(action):
         data_path = str(getattr(fcurve, "data_path", ""))
         selected = any(data_path == f'["{property_name}"]' for property_name in property_name_set)
         try:
@@ -1982,15 +1984,16 @@ class MHWANIMTOOLS_OT_clone_timl_transform_from_existing(bpy.types.Operator):
                 )
             else:
                 copied_curve = False
-                for source_fcurve in getattr(source_action, "fcurves", ()):
+                for source_fcurve in action_fcurves(source_action):
                     if str(getattr(source_fcurve, "data_path", "")) != f'["{source_property_name}"]':
                         continue
                     copied_curve = True
                     # Recreate external-controller source curves by sampling their current points directly.
-                    target_fcurve = target_action.fcurves.new(
-                        data_path=f'["{str(new_binding["property_name"])}"]',
+                    target_fcurve = new_action_fcurve(
+                        target_action,
+                        f'["{str(new_binding["property_name"])}"]',
                         index=int(getattr(source_fcurve, "array_index", 0)),
-                        action_group=str(getattr(source_fcurve, "group", None).name if getattr(source_fcurve, "group", None) else "TIML"),
+                        group_name=str(getattr(source_fcurve, "group", None).name if getattr(source_fcurve, "group", None) else "TIML"),
                     )
                     points = list(getattr(source_fcurve, "keyframe_points", ()))
                     target_fcurve.keyframe_points.add(len(points))

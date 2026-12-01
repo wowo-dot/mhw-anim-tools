@@ -36,6 +36,7 @@ try:
     from ..core.formats.lmt.reconstructed import LmtReconstructedAction
     from ..core.formats.lmt.source_preservation import identify_preservable_decoded_track_identities
     from ..core.formats.lmt.writer import DEFAULT_VERSION
+    from ..core.formats.lmt.writer import GAME_HEADER_TAG
     from ..core.formats.lmt.writer import write_lmt_file
     from .export_sampling import sample_action_for_lmt_export
     from .export_impact import ExportImpactSummary
@@ -66,6 +67,7 @@ except ImportError:  # pragma: no cover - test runner imports from addon root
     from core.formats.lmt.reconstructed import LmtReconstructedAction
     from core.formats.lmt.source_preservation import identify_preservable_decoded_track_identities
     from core.formats.lmt.writer import DEFAULT_VERSION
+    from core.formats.lmt.writer import GAME_HEADER_TAG
     from core.formats.lmt.writer import write_lmt_file
     from blender_adapter.export_impact import ExportImpactSummary
     from blender_adapter.export_impact import build_export_impact_summary
@@ -91,7 +93,7 @@ class ExportWorkflowDiagnostic:
 @dataclass(frozen=True)
 class ExportSourceMetadata:
     version: int = DEFAULT_VERSION
-    header_unknown: bytes = b"\x00" * 8
+    header_unknown: bytes = GAME_HEADER_TAG
     action_id: int = 0
     loop_frame: int = -1
     flags: int = 0
@@ -139,7 +141,7 @@ class SessionLmtExportPlan:
     source_lmt: object | None = None
     source_bytes: bytes | None = None
     version: int = DEFAULT_VERSION
-    header_unknown: bytes = b"\x00" * 8
+    header_unknown: bytes = GAME_HEADER_TAG
     target_entry_count: int = 0
     source_action_count: int = 0
     analyses: tuple[ExportAnalysis, ...] = ()
@@ -262,7 +264,7 @@ def _fallback_source_context_from_action(action) -> LmtSourceActionExportContext
     return LmtSourceActionExportContext(
         source_name=str(action.get("mhw_anim_tools_source_lmt", "")),
         version=version,
-        header_unknown=b"\x00" * 8,
+        header_unknown=GAME_HEADER_TAG,
         entry_count=entry_count,
         action_count=action_count,
         action_id=action_id,
@@ -592,8 +594,10 @@ def _session_entry_header_defaults(entry) -> dict[str, object]:
 
 
 def _action_has_fcurves(action) -> bool:
+    from .fcurves import action_fcurves
+
     try:
-        return bool(getattr(action, "fcurves", ()))
+        return bool(action_fcurves(action))
     except TypeError:
         return False
 

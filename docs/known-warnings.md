@@ -5,6 +5,18 @@ Last updated on `2026-09-15` for `v1.1.0`.
 This page is the short version of the current "what should I actually worry
 about?" story for `v1`.
 
+## `lmt.loader_flags` errors on files exported before this fix
+
+Files written by `Write Full LMT` up to `v1.1.0` could load wrongly in game:
+untouched exports made monsters invisible, and edited exports could crash.
+The writer copied `flags2` relocation bits that no longer matched its layout,
+and it ended re-encoded key streams without the zero-delta terminator the
+game's sampler needs. See [LMT loader rules](lmt-loader-rules.md).
+
+Inspecting such a file now reports `lmt.loader_flags` errors. Do not ship it:
+re-import from the original game `.lmt` and export again. Untouched exports are
+now byte-identical to their source.
+
 ## Duplicate raw LMT track identities
 
 Some source `.lmt` actions contain more than one raw source track with the same

@@ -16,7 +16,9 @@ from .merge_writer import _rebase_timl_payload
 _track_header = attrgetter(*(field.name for field in fields(LmtTrackHeader)
                              if field.name not in {"buffer_offset", "lerp_offset"}))
 _action_header = attrgetter(*(field.name for field in fields(LmtActionHeader)
-                              if field.name not in {"fcurve_offset", "fcurve_count", "timl_offset"}))
+                              if field.name not in {"fcurve_offset", "fcurve_count", "timl_offset", "flags2"}))
+# flags2 bits 0 and 3 only record which entries share relocated tables/TIML.
+_FLAGS2_LAYOUT_BITS = 0x09
 
 
 def track_content_signature(track):
@@ -25,7 +27,7 @@ def track_content_signature(track):
 
 def action_header_content_signature(action):
     """Header semantics; callers must separately audit track count/order and TIML."""
-    return _action_header(action.header)
+    return _action_header(action.header), int(action.header.flags2) & ~_FLAGS2_LAYOUT_BITS
 
 
 def timl_payload_content_signature(payload, *, source_offset: int):

@@ -9,6 +9,13 @@ from pathlib import Path
 import bpy
 
 
+def action_fcurves(action):
+    """F-Curves of an action's slot; Blender 5 removed Action.fcurves."""
+    from mhw_anim_tools.blender_adapter.fcurves import action_fcurves as _action_fcurves
+
+    return _action_fcurves(action)
+
+
 def _parse_cli_args() -> dict[str, str]:
     if "--" not in sys.argv:
         return {}
@@ -121,7 +128,7 @@ def _load_timl_bindings(controller):
 
 def _first_matching_fcurve(action, *, property_name: str, array_index: int):
     target_path = f'["{property_name}"]'
-    for fcurve in action.fcurves:
+    for fcurve in action_fcurves(action):
         if fcurve.data_path == target_path and int(fcurve.array_index) == int(array_index):
             return fcurve
     return None
@@ -265,10 +272,11 @@ def main():
         output_bytes = output_path.read_bytes()
         source_lmt = read_lmt_bytes(source_bytes, source_name=str(lmt_path))
         output_lmt = read_lmt_bytes(output_bytes, source_name=str(output_path))
+        # Session rows are LMT slots, so the selected row is the action id.
         selected_entry = int(scene_props.selected_entry_index)
-        source_action = source_lmt.actions[selected_entry]
         source_action_map = _lmt_action_map_by_id(source_lmt)
         output_action_map = _lmt_action_map_by_id(output_lmt)
+        source_action = source_action_map[selected_entry]
         source_offset = int(source_action.header.timl_offset)
         shared_action_ids = _shared_action_ids_for_offset(source_lmt, source_offset)
         if len(shared_action_ids) <= 1:

@@ -612,16 +612,19 @@ def create_binding_preview_fcurves(action, binding: dict[str, object], *, frame:
 def clone_binding_preview_fcurves(action, *, source_property_name: str, target_property_name: str) -> None:
     source_path = f'["{str(source_property_name)}"]'
     target_path = f'["{str(target_property_name)}"]'
+    from .fcurves import action_fcurves, new_action_fcurve
+
     source_fcurves = [
         fcurve
-        for fcurve in getattr(action, "fcurves", ())
+        for fcurve in action_fcurves(action)
         if str(getattr(fcurve, "data_path", "")) == source_path
     ]
     for source_fcurve in source_fcurves:
-        target_fcurve = action.fcurves.new(
-            data_path=target_path,
+        target_fcurve = new_action_fcurve(
+            action,
+            target_path,
             index=int(getattr(source_fcurve, "array_index", 0)),
-            action_group=str(getattr(source_fcurve, "group", None).name if getattr(source_fcurve, "group", None) else "TIML"),
+            group_name=str(getattr(source_fcurve, "group", None).name if getattr(source_fcurve, "group", None) else "TIML"),
         )
         points = list(getattr(source_fcurve, "keyframe_points", ()))
         target_fcurve.keyframe_points.add(len(points))
@@ -640,7 +643,9 @@ def retag_binding_preview_fcurve_groups(action, bindings) -> None:
         for binding in bindings
         if str(binding.get("property_name", "") or "")
     }
-    for fcurve in getattr(action, "fcurves", ()):
+    from .fcurves import action_fcurves
+
+    for fcurve in action_fcurves(action):
         group_name = expected_groups.get(str(getattr(fcurve, "data_path", "") or ""))
         if not group_name:
             continue
@@ -651,6 +656,8 @@ def retag_binding_preview_fcurve_groups(action, bindings) -> None:
 
 def remove_binding_preview_fcurves(action, property_name: str) -> None:
     data_path = f'["{str(property_name)}"]'
-    for fcurve in list(getattr(action, "fcurves", ())):
+    from .fcurves import action_fcurves, remove_action_fcurve
+
+    for fcurve in action_fcurves(action):
         if str(getattr(fcurve, "data_path", "")) == data_path:
-            action.fcurves.remove(fcurve)
+            remove_action_fcurve(action, fcurve)

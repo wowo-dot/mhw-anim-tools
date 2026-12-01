@@ -9,6 +9,13 @@ from pathlib import Path
 import bpy
 
 
+def action_fcurves(action):
+    """F-Curves of an action's slot; Blender 5 removed Action.fcurves."""
+    from mhw_anim_tools.blender_adapter.fcurves import action_fcurves as _action_fcurves
+
+    return _action_fcurves(action)
+
+
 def _parse_cli_args() -> dict[str, str]:
     if "--" not in sys.argv:
         return {}
@@ -121,7 +128,7 @@ def _load_timl_bindings(controller):
 
 def _first_matching_fcurve(action, *, property_name: str, array_index: int):
     target_path = f'["{property_name}"]'
-    for fcurve in action.fcurves:
+    for fcurve in action_fcurves(action):
         if fcurve.data_path == target_path and int(fcurve.array_index) == int(array_index):
             return fcurve
     return None
@@ -254,8 +261,9 @@ def main():
         source_lmt = read_lmt_bytes(source_bytes, source_name=str(lmt_path))
         output_lmt = read_lmt_bytes(output_bytes, source_name=str(output_path))
         selected_entry = int(scene_props.selected_entry_index)
-        source_action = source_lmt.actions[selected_entry]
-        output_action = output_lmt.actions[selected_entry]
+        # Session rows are LMT slots, so the selected row is the action id.
+        source_action = next(a for a in source_lmt.actions if int(a.id) == selected_entry)
+        output_action = next(a for a in output_lmt.actions if int(a.id) == selected_entry)
         binding = edit_info["binding"]
         source_value = _source_timl_value(
             source_bytes,

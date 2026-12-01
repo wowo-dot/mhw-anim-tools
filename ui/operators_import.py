@@ -25,6 +25,7 @@ from ..blender_adapter.timl_actions import seed_empty_attached_timl_controller
 from ..blender_adapter.timl_actions import import_standalone_timl_entries_to_actions
 from ..core.diagnostics.errors import BinaryFormatError
 from ..core.formats.lmt.reader import read_lmt_bytes
+from ..core.formats.lmt.validation import embedded_timl_type_problems
 from ..core.formats.lmt.validation import validate_lmt
 from ..core.formats.timl.reader import read_timl_bytes
 from ..core.formats.timl.summary import build_file_summary as build_timl_file_summary
@@ -257,6 +258,19 @@ class MHWANIMTOOLS_OT_inspect_lmt(bpy.types.Operator, ImportHelper):
             add_diagnostic(scene_props, "WARNING", "validation", f"LMT validation reported {report.warning_count} warning(s).")
         if report.error_count:
             add_diagnostic(scene_props, "ERROR", "validation", f"LMT validation reported {report.error_count} error(s).")
+        load_problems = [d for d in report.diagnostics if d.code in {"lmt.header_tag", "lmt.loader_flags", "lmt.key_terminator"}]
+        for code, message in embedded_timl_type_problems(lmt, source_bytes):
+            report.add_error(code, message)
+            load_problems.append(report.diagnostics[-1])
+        if load_problems:
+            add_diagnostic(
+                scene_props,
+                "ERROR",
+                "validation",
+                f"The game cannot load this file correctly ({len(load_problems)} problem(s), e.g. "
+                f"{load_problems[0].message}) It was likely written by an older exporter: "
+                "re-import from the original game .lmt rather than editing this one.",
+            )
         for action_summary in action_summaries:
             if action_summary["timl_parse_error"]:
                 add_diagnostic(

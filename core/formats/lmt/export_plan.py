@@ -351,23 +351,25 @@ def resolve_action_frame_count(reconstructed_action) -> int:
     frame_count = max(0, int(getattr(reconstructed_action, "frame_end", 0) or 0))
     for track in reconstructed_action.tracks:
         if track.keyframes:
-            frame_count = max(frame_count, max(int(key.frame) for key in track.keyframes))
+            # The game plays frames 0..frame_count-1, so the last key must fit.
+            frame_count = max(frame_count, max(int(key.frame) for key in track.keyframes) + 1)
         if track.tail_frame is not None:
             frame_count = max(frame_count, int(track.tail_frame))
-    return frame_count
+    # No shipped clip is shorter than one frame.
+    return max(frame_count, 1)
 
 
 def _max_encoded_delta(track, terminal_frame: int) -> int:
+    """Largest record delta prepare_track_keyframes will emit for this track."""
     frames = [int(key.frame) for key in track.keyframes]
     if not frames:
         return 0
     if frames[0] > 0:
         frames.insert(0, 0)
-    max_delta = 0
-    for index, frame in enumerate(frames):
-        next_frame = frames[index + 1] if index + 1 < len(frames) else int(terminal_frame)
-        max_delta = max(max_delta, int(next_frame) - int(frame))
-    return max_delta
+    last_frame = max(int(terminal_frame) - 1, 0)
+    if frames[-1] < last_frame:
+        frames.append(last_frame)
+    return max((b - a for a, b in zip(frames, frames[1:])), default=0)
 
 
 def plan_reconstructed_action_export(
@@ -558,14 +560,9 @@ def plan_reconstructed_action_export(
         if supported and not preserve_source_raw and buffer_type == 6:
             required_delta = _max_encoded_delta(track, action_frame_count)
             if required_delta > 255:
-                supported = False
-                diagnostics.append(
-                    LmtExportPlanDiagnostic(
-                        "ERROR",
-                        source_label,
-                        f"q14 quaternion export needs a frame delta of {required_delta}, which exceeds the 255-frame limit.",
-                    )
-                )
+                # q14 stores an 8-bit frame delta; the writer splits longer
+                # gaps with keys on the interpolated line, which play the same.
+                notes.append(f"Splitting a {required_delta}-frame gap into q14 keys at most 255 frames apart.")
         buffer_info = get_buffer_semantics(buffer_type or -1) if buffer_type is not None else None
         planned_tracks.append(
             LmtExportPlannedTrack(

@@ -176,8 +176,9 @@ def main():
         source_lmt = read_lmt_bytes(source_bytes, source_name=str(lmt_path))
         output_lmt = read_lmt_bytes(output_bytes, source_name=str(output_path))
         selected_entry = int(scene_props.selected_entry_index)
-        source_action = source_lmt.actions[selected_entry]
-        output_action = output_lmt.actions[selected_entry]
+        # Session rows are LMT slots, so the selected row is the action id.
+        source_action = next(a for a in source_lmt.actions if int(a.id) == selected_entry)
+        output_action = next(a for a in output_lmt.actions if int(a.id) == selected_entry)
         source_snapshots = _timl_transform_snapshots(
             source_bytes,
             timl_offset=int(source_action.header.timl_offset),
