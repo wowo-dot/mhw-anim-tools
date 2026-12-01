@@ -120,10 +120,12 @@ confirmed across the whole extracted corpus before code relies on it.
 ## Before calling a change done
 
 1. Unit tests pass.
-2. For import, export or writer changes: a headless round trip on real files
-   in Blender 4.5 and 5.2. The untouched export must be byte-identical. The
-   edited output must validate and pass `tools/verify_export_native.py`,
-   which runs the game's own loader and sampler on it (local only; see
+2. For import, export or writer changes, run `tools/roundtrip_check.py` with
+   both Blenders (paths in `AGENTS.local.md`). It round-trips monster, player,
+   weapon, palico, NPC, stage and cutscene files, untouched and edited.
+   Untouched exports must be byte-identical. Edited ones must validate, end
+   every key stream correctly, and pass the game's own loader and sampler
+   (`tools/verify_export_native.py`; local only, see
    `docs/lmt-loader-rules.md`).
 3. For format-rule changes: corpus-wide validation.
 4. Before a release that changes written bytes: an in-game check by a tester.

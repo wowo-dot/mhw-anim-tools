@@ -1,0 +1,25 @@
+{
+  "about": "Round-trip cases for tools/roundtrip_check.py. Paths are relative to the extracted game 'chunk' folder. edits defaults to auto.",
+  "cases": [
+    {"name": "zinogre", "family": "monster",
+     "lmt": "em/em057/00/mot/em057_00/em057_00.lmt", "mod3": "em/em057/00/mod/em057_00.mod3"},
+    {"name": "em118", "family": "monster (Iceborne)",
+     "lmt": "em/em118/00/mot/em118_00/em118_00.lmt", "mod3": "em/em118/00/mod/em118_00.mod3"},
+    {"name": "ems064", "family": "small monster",
+     "lmt": "em/ems064/00/mot/ems064_00/ems064_00.lmt", "mod3": "em/ems064/00/mod/ems064_00.mod3"},
+    {"name": "em013_fs", "family": "monster _fs (raw channels, shared TIML)",
+     "lmt": "em/em013/00/mot/em013_08_fs/em013_08_fs.lmt", "mod3": "em/em013/00/mod/em013_00.mod3"},
+    {"name": "player_common", "family": "player",
+     "lmt": "hm/common/mot/co00_01/co00_01.lmt", "mod3": "hm/common/mod/mud_body/m_mud_body.mod3"},
+    {"name": "greatsword", "family": "player weapon",
+     "lmt": "hm/wp/wp00/mot/w00_00/w00_00.lmt", "mod3": "hm/common/mod/mud_body/m_mud_body.mod3"},
+    {"name": "palico", "family": "otomo",
+     "lmt": "otomo/ot100/mot/ot100_08/ot100_08.lmt", "mod3": "otomo/ot100/mod/otomo100/otomo100.mod3"},
+    {"name": "npc018", "family": "npc",
+     "lmt": "npc/npc018/mot/npc018_00/npc018_00.lmt", "mod3": "npc/npc018/mod/npc018.mod3"},
+    {"name": "stage_object", "family": "stage",
+     "lmt": "Assets/stage/stm730/stm730_084_00/mot/stm730_084_00 - Copy.lmt", "mod3": "Assets/stage/stm730/stm730_084_00/stm730_084_00.mod3"},
+    {"name": "cutscene_player", "family": "event",
+     "lmt": "event/evc0034/pl000_00/pl000_00.lmt", "mod3": "hm/common/mod/mud_body/m_mud_body.mod3"}
+  ]
+}
