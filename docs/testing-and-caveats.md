@@ -16,7 +16,12 @@ It is meant to be read alongside:
 
 Automated coverage:
 
-- `318 / 318` unit tests pass under Python 3.10 and Blender's Python 3.11
+- `347 / 347` unit tests pass under Python 3.11 and 3.13 (the Pythons in
+  Blender 4.5 and 5.2)
+- v1.2.0 export checks: the game's own LMT loader and key sampler (run in an
+  emulator) accept every export from `tools/roundtrip_check.py`, which passes
+  40/40 across ten file families on Blender 4.5.10 and 5.2.2; untouched
+  exports are byte-identical. See [LMT loader rules](lmt-loader-rules.md).
 - v1.1.0 native helper qualification: 2,583 native binding comparisons across
   773 duplicate-bearing actions and 88 ordinary controls; 14 Blender fixtures
   pass sampling, source preservation and edited-slot readback checks

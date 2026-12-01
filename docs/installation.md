@@ -1,10 +1,10 @@
 # Installation
 
-This add-on targets Blender 4.5 LTS.
+This add-on targets Blender 4.5 LTS and 5.2 LTS.
 
 ## What you need
 
-- Blender 4.5 LTS
+- Blender 4.5 LTS or 5.2 LTS
 - this repository as a zip package or local add-on folder
 - Monster Hunter World assets outside the repository
 
@@ -16,17 +16,18 @@ The add-on can still inspect LMT files without `Blender MHW Model Editor`, but
 the main supported LMT import/edit/export path depends on MHW-style armatures
 imported through that toolchain.
 
-For `v1.1.0`, Blender 4.5 LTS is the supported release target, tested on 4.5.10.
-Later Blender versions may work, but they are not the current compatibility
-promise.
+For `v1.2.0`, Blender 4.5 LTS and 5.2 LTS are supported, tested on 4.5.10 and
+5.2.2. Other versions may work, but they are not the current compatibility
+promise. `Blender MHW Model Editor` must be installed for the same Blender
+version.
 
 The add-on and native pose helper run on the CPU with Blender's bundled Python.
 No NVIDIA GPU, CUDA, PyTorch or research-tool installation is required.
 
 ## Install from zip
 
-Use [the v1.1.0 packaged release](https://github.com/wowo-dot/mhw-anim-tools/releases/tag/v1.1.0),
-`mhw_anim_tools-v1.1.0.zip`.
+Use [the v1.2.0 packaged release](https://github.com/wowo-dot/mhw-anim-tools/releases/tag/v1.2.0),
+`mhw_anim_tools-v1.2.0.zip`.
 Do not use GitHub's auto-generated `Source code (zip)` download for Blender
 installation, because that archive unwraps to a hyphenated folder name that
 Blender may treat as an invalid addon module name.
@@ -40,7 +41,7 @@ Blender may treat as an invalid addon module name.
 ## Update an existing installation
 
 1. Open `Edit > Preferences > Add-ons > MHW Anim Tools`.
-2. Click **Check for Updates**. The available version should be `v1.1.0`.
+2. Click **Check for Updates**. The available version should be `v1.2.0`.
 3. Click **Install Update**, then restart Blender or use **Reload Scripts**.
 
 Automatic checking follows the configured interval (one day by default); it
@@ -67,6 +68,7 @@ See [baking throughput](bake-throughput.md) and
 Typical Windows add-on location:
 
 - `%APPDATA%\\Blender Foundation\\Blender\\4.5\\scripts\\addons`
+- `%APPDATA%\\Blender Foundation\\Blender\\5.2\\scripts\\addons`
 
 ## First-run check
 

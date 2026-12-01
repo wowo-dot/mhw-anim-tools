@@ -4,7 +4,7 @@ This is the shortest path to the main v1 workflows.
 
 ## Before you start
 
-- Blender 4.5 LTS
+- Blender 4.5 LTS or 5.2 LTS
 - the add-on installed and enabled
 - Monster Hunter World assets outside this repository
 - for the main armature import/edit/export workflow, a target model imported
@@ -14,7 +14,7 @@ If you only want to inspect an `.lmt`, no target armature is required.
 If you want to inspect or edit a standalone `.timl`, no target armature is
 required there either.
 
-For `v1.1.0`, Blender 4.5 LTS is the supported target, tested on 4.5.10.
+For `v1.2.0`, Blender 4.5 LTS and 5.2 LTS are supported, tested on 4.5.10 and 5.2.2.
 
 ## Learn the two main UI surfaces
 

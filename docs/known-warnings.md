@@ -1,6 +1,6 @@
 # Known Warnings
 
-Last updated on `2026-09-15` for `v1.1.0`.
+Last updated on `2026-12-01` for `v1.2.0`.
 
 This page is the short version of the current "what should I actually worry
 about?" story for `v1`.

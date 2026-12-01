@@ -3,15 +3,14 @@
 `mhw_anim_tools` is a Blender add-on for Monster Hunter World animation
 workflows built around `.lmt` and `.timl` data in Blender.
 
-**v1.1.0** adds CPU native pose helpers for repeated LMT tracks, stricter raw
-channel export guards, and optional baking throughput APIs. See the
-[release notes](docs/releases/v1.1.0.md),
-[supported rules and validation](docs/repeated-track-support.md), and
-[baking integration](docs/duplicate-track-baking-integration.md).
+**v1.2.0** fixes exported files that the game mis-loaded (invisible monsters)
+or crashed on, and adds Blender 5.2 LTS support. Files exported with earlier
+versions should be exported again from the original game file. See the
+[release notes](docs/releases/v1.2.0.md) and the
+[LMT rules the game enforces](docs/lmt-loader-rules.md).
 
-The current public release target is Blender `4.5 LTS`. That is the version
-the add-on is supported and tested against for `v1.1.0` (Blender 4.5.10).
-There is no NVIDIA, CUDA or PyTorch runtime dependency.
+Supported Blender versions are `4.5 LTS` and `5.2 LTS`, tested on 4.5.10 and
+5.2.2. There is no NVIDIA, CUDA or PyTorch runtime dependency.
 
 The repository carries its own core format logic and Blender tooling. Some
 developer tools can optionally compare results against external reference
@@ -19,7 +18,7 @@ copies during validation work, but the add-on does not depend on those copies
 for normal use.
 
 For Blender installation, use the packaged release asset zip such as
-`mhw_anim_tools-v1.1.0.zip`, not GitHub's auto-generated source-code archive.
+`mhw_anim_tools-v1.2.0.zip`, not GitHub's auto-generated source-code archive.
 Existing installations can use **Check for Updates** in add-on preferences.
 
 ## Start Here
@@ -57,36 +56,28 @@ Common first tasks:
 
 ## Validation Snapshot
 
-Current release-confidence highlights:
+How v1.2.0 was checked:
 
-- `python -m unittest discover -s tests` passes with `318 / 318` tests green
-  under Python 3.10 and Blender's Python 3.11
-- native pose binding matches 2,583 saved instruction-loop results across all
-  773 duplicate-bearing actions and 88 ordinary controls; 149 mirrored entries
-  remain blocked for pose evaluation pending joint-remapping support
-- 14 Blender 4.5.10 fixtures pass quarter-frame sampling, exact source round
-  trips and edited-slot readback audits, including TIML relocation
-- the earlier full whole-corpus LMT writer-readiness replay lands at:
-  - `5774 / 5774` files processed
-  - `105040 / 105040` actions pass the raw read/write replay probe; this is
-    separate from native pose or cinematic-context support
-  - `0` replay-planning failures
-  - `0` decode-error actions
-- embedded TIML corpus scan:
-  - `5774 / 5774` LMT files parsed
-  - `0` embedded TIML parse errors
-- standalone TIML corpus scan:
-  - `268 / 268` files parsed
-  - `0` validation-error files
-- representative live Blender source-backed merge export / reimport smokes pass for:
-  - `stm730_084_00`
-  - `em037_09` action `048`
-  - `em080_00`
-  - `em013_03`
-- additional Blender 4.5 LTS live smokes in the current release pass:
-  - `em013_03` entry `020` selected-action import
-  - `em013_03` entry `020` source-backed full merge export / reimport
-  - `em013_03` entry `020` attached TIML import
+- **In game:** untouched and edited Zinogre exports play correctly, with no
+  disappearing and no crash, from a build with the relocation and key
+  terminator fixes. The later fixes were checked against the game's own code
+  (below), not yet in game.
+- **Against the game's own code:** the game's LMT loader and key sampler
+  (MHW 421810) run on exported files in an emulator. They accept every export
+  in the round-trip check and play every edited track inside its buffer, with
+  the values Blender shows.
+- **Round trip in both Blenders:** `tools/roundtrip_check.py` passes 40/40 on
+  Blender 4.5.10 and 5.2.2. It covers monster, small monster, player, weapon,
+  palico, NPC, stage and cutscene files. Untouched exports are
+  byte-identical, and edited ones validate and pass the game-code checks.
+- **Every shipped file:** the load checks (header tag, relocation flags, key
+  terminators, TIML types) raise no error on any of the 5,774 LMT or 268
+  TIML files in the game.
+- **Unit tests:** 347 pass on Python 3.11 and 3.13 (the Pythons in Blender
+  4.5 and 5.2).
+
+Earlier evidence (repeated-track binding, corpus replay) is in
+[testing and caveats](docs/testing-and-caveats.md).
 
 ## Credits
 

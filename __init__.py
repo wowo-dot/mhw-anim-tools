@@ -16,10 +16,10 @@ from .ui import properties
 
 bl_info = {
     "name": "MHW Anim Tools",
-    "description": "Monster Hunter World animation tools for Blender 4.5 LTS",
+    "description": "Monster Hunter World animation tools for Blender 4.5 LTS and 5.2 LTS",
     "category": "Import-Export",
     "author": "wowo",
-    "version": (1, 1, 0),
+    "version": (1, 2, 0),
     "blender": (4, 5, 0),
     "location": "View3D > Sidebar > MHW Anim",
     "doc_url": "https://github.com/wowo-dot/mhw-anim-tools",
